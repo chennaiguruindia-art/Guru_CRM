@@ -139,6 +139,15 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
     Route::get('/portal/payslips', [PortalController::class, 'payslips'])->name('portal.payslips');
     Route::get('/portal/payslips/{month}', [PortalController::class, 'showPayslip'])->name('portal.payslip.show');
 
+    // Serve attendance selfies when stored in storage/framework fallback
+    Route::get('/attendance-selfies/{file}', function (string $file) {
+        abort_if(str_contains($file, '..'), 403);
+        $fullPath = storage_path('framework/' . ltrim($file, '/'));
+        abort_unless(file_exists($fullPath), 404);
+
+        return response()->file($fullPath);
+    })->where('file', '.*')->name('attendance.selfie');
+
     // Profile — you always manage your own account.
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

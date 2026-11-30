@@ -65,17 +65,26 @@ class Attendance extends Model
 
     public function checkInImageUrl(): ?string
     {
-        if ($this->check_in_image) {
-            return Storage::disk('public')->url($this->check_in_image);
-        }
-        return null;
+        return self::resolveImageUrl($this->check_in_image);
     }
 
     public function checkOutImageUrl(): ?string
     {
-        if ($this->check_out_image) {
-            return Storage::disk('public')->url($this->check_out_image);
+        return self::resolveImageUrl($this->check_out_image);
+    }
+
+    private static function resolveImageUrl(?string $path): ?string
+    {
+        if (! $path) {
+            return null;
         }
-        return null;
+        if (str_starts_with($path, 'uploads/')) {
+            return asset($path);
+        }
+        if (str_starts_with($path, 'fw-selfies/')) {
+            return route('attendance.selfie', ['file' => substr($path, strlen('fw-selfies/'))]);
+        }
+
+        return Storage::disk('public')->url($path);
     }
 }

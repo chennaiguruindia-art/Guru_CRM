@@ -252,6 +252,8 @@ class AttendanceRuleService
 
         $folder = 'attendance-selfies/' . Carbon::parse($dateString)->format('Y-m');
         $safeType = $type === 'out' ? 'out' : 'in';
+        $ext = 'jpg';
+        $binary = null;
 
         if ($imageInput instanceof UploadedFile) {
             if (! $imageInput->isValid()) {
@@ -261,12 +263,8 @@ class AttendanceRuleService
             if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
                 $ext = 'jpg';
             }
-            $filename = "{$employeeId}_{$dateString}_{$safeType}_" . uniqid() . ".{$ext}";
-
-            return Storage::disk('public')->putFileAs($folder, $imageInput, $filename) ?: null;
-        }
-
-        if (is_string($imageInput) && str_starts_with($imageInput, 'data:image/')) {
+            $binary = @file_get_contents($imageInput->getRealPath());
+        } elseif (is_string($imageInput) && str_starts_with($imageInput, 'data:image/')) {
             if (! preg_match('/^data:image\/(\w+);base64,(.+)$/s', $imageInput, $matches)) {
                 return null;
             }
@@ -278,16 +276,52 @@ class AttendanceRuleService
                 $ext = 'jpg';
             }
             $binary = base64_decode($matches[2], true);
-            if ($binary === false || strlen($binary) === 0) {
-                return null;
-            }
+        }
 
-            $filename = "{$employeeId}_{$dateString}_{$safeType}_" . uniqid() . ".{$ext}";
-            $path = "{$folder}/{$filename}";
+        if ($binary === false || $binary === null || strlen($binary) === 0) {
+            return null;
+        }
 
-            if (Storage::disk('public')->put($path, $binary)) {
-                return $path;
+        $filename = "{$employeeId}_{$dateString}_{$safeType}_" . uniqid() . ".{$ext}";
+        $relativePath = "{$folder}/{$filename}";
+
+        // 1. Primary: Laravel public disk (storage/app/public/attendance-selfies/...)
+        try {
+            if (Storage::disk('public')->put($relativePath, $binary)) {
+                return $relativePath;
             }
+        } catch (\Throwable $e) {
+            // Fall through to public/uploads or storage/framework on restricted hosting
+        }
+
+        // 2. Fallback: public/uploads/attendance-selfies/...
+        try {
+            $publicDir = public_path("uploads/{$folder}");
+            if (! is_dir($publicDir)) {
+                @mkdir($publicDir, 0775, true);
+            }
+            if (is_dir($publicDir) && is_writable($publicDir)) {
+                if (@file_put_contents($publicDir . DIRECTORY_SEPARATOR . $filename, $binary) !== false) {
+                    return "uploads/{$relativePath}";
+                }
+            }
+        } catch (\Throwable $e) {
+            // Fall through
+        }
+
+        // 3. Fallback: storage/framework/attendance-selfies/... (always writable if sessions/views work)
+        try {
+            $fwDir = storage_path("framework/{$folder}");
+            if (! is_dir($fwDir)) {
+                @mkdir($fwDir, 0775, true);
+            }
+            if (is_dir($fwDir) && is_writable($fwDir)) {
+                if (@file_put_contents($fwDir . DIRECTORY_SEPARATOR . $filename, $binary) !== false) {
+                    return "fw-selfies/{$relativePath}";
+                }
+            }
+        } catch (\Throwable $e) {
+            // Ignore
         }
 
         return null;
@@ -319,7 +353,18 @@ class AttendanceRuleService
             foreach (['check_in_image', 'check_out_image'] as $col) {
                 $path = $attendance->{$col};
                 if ($path) {
-                    if ($disk->exists($path)) {
+                    if (str_starts_with($path, 'uploads/')) {
+                        $full = public_path($path);
+                        if (file_exists($full) && @unlink($full)) {
+                            $filesDeleted++;
+                        }
+                    } elseif (str_starts_with($path, 'fw-selfies/')) {
+                        $rel = substr($path, strlen('fw-selfies/'));
+                        $full = storage_path('framework/' . $rel);
+                        if (file_exists($full) && @unlink($full)) {
+                            $filesDeleted++;
+                        }
+                    } elseif ($disk->exists($path)) {
                         $disk->delete($path);
                         $filesDeleted++;
                     }

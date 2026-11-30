@@ -309,7 +309,7 @@ class AttendanceRuleService
             // Fall through
         }
 
-        // 3. Fallback: storage/framework/attendance-selfies/... (always writable if sessions/views work)
+        // 3. Fallback: storage/framework/attendance-selfies/...
         try {
             $fwDir = storage_path("framework/{$folder}");
             if (! is_dir($fwDir)) {
@@ -321,7 +321,20 @@ class AttendanceRuleService
                 }
             }
         } catch (\Throwable $e) {
-            // Ignore
+            // Fall through
+        }
+
+        // 4. Last-resort flat fallback: storage/framework/cache/ (pre-existing writable dir, zero mkdir needed)
+        try {
+            $cacheDir = storage_path('framework/cache');
+            if (is_dir($cacheDir) && is_writable($cacheDir)) {
+                $flatName = 'selfie_' . $filename;
+                if (@file_put_contents($cacheDir . DIRECTORY_SEPARATOR . $flatName, $binary) !== false) {
+                    return "fw-selfies/cache/{$flatName}";
+                }
+            }
+        } catch (\Throwable $e) {
+            \Log::error('AttendanceRuleService::storeSelfieImage failed all storage paths: ' . $e->getMessage());
         }
 
         return null;

@@ -175,9 +175,12 @@ class PortalController extends Controller
 
         // Capture & store mandatory live selfie
         $selfieInput = $request->file('selfie') ?? $request->input('selfie_data');
+        if (! $selfieInput) {
+            return back()->with('error', 'Live selfie is required to Punch In. Please capture your selfie and try again.');
+        }
         $selfiePath = AttendanceRuleService::storeSelfieImage($employee->id, 'in', $today, $selfieInput);
         if (! $selfiePath) {
-            return back()->with('error', 'Live selfie is required to Punch In. Please capture your selfie and try again.');
+            return back()->with('error', 'Unable to store selfie image on server. Please contact administrator.');
         }
 
         $attendance->status = 'Present';
@@ -232,9 +235,12 @@ class PortalController extends Controller
 
         // Capture & store mandatory live selfie
         $selfieInput = $request->file('selfie') ?? $request->input('selfie_data');
+        if (! $selfieInput) {
+            return back()->with('error', 'Live selfie is required to Punch Out. Please capture your selfie and try again.');
+        }
         $selfiePath = AttendanceRuleService::storeSelfieImage($employee->id, 'out', $today, $selfieInput);
         if (! $selfiePath) {
-            return back()->with('error', 'Live selfie is required to Punch Out. Please capture your selfie and try again.');
+            return back()->with('error', 'Unable to store selfie image on server. Please contact administrator.');
         }
 
         // Calculate worked hours and determine attendance status & permission consumption

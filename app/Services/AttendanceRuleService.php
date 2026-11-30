@@ -324,17 +324,27 @@ class AttendanceRuleService
             // Fall through
         }
 
-        // 4. Last-resort flat fallback: storage/framework/cache/ (pre-existing writable dir, zero mkdir needed)
-        try {
-            $cacheDir = storage_path('framework/cache');
-            if (is_dir($cacheDir) && is_writable($cacheDir)) {
-                $flatName = 'selfie_' . $filename;
-                if (@file_put_contents($cacheDir . DIRECTORY_SEPARATOR . $flatName, $binary) !== false) {
-                    return "fw-selfies/cache/{$flatName}";
+        // 4. Last-resort flat fallback: storage/framework/views/ or cache/ (pre-existing writable dir, zero mkdir needed)
+        foreach (['views', 'cache'] as $subDir) {
+            try {
+                $targetDir = storage_path("framework/{$subDir}");
+                if (is_dir($targetDir) && is_writable($targetDir)) {
+                    $flatName = 'selfie_' . $filename;
+                    if (@file_put_contents($targetDir . DIRECTORY_SEPARATOR . $flatName, $binary) !== false) {
+                        return "fw-selfies/{$subDir}/{$flatName}";
+                    }
                 }
+            } catch (\Throwable $e) {
+                // Continue
             }
-        } catch (\Throwable $e) {
-            \Log::error('AttendanceRuleService::storeSelfieImage failed all storage paths: ' . $e->getMessage());
+        }
+
+        // 5. Ultimate fallback: store compressed data URI directly in DB if hosting blocks all disk writes
+        if (is_string($imageInput) && str_starts_with($imageInput, 'data:image/')) {
+            return $imageInput;
+        }
+        if ($binary) {
+            return 'data:image/' . ($ext === 'jpg' ? 'jpeg' : $ext) . ';base64,' . base64_encode($binary);
         }
 
         return null;
@@ -366,7 +376,10 @@ class AttendanceRuleService
             foreach (['check_in_image', 'check_out_image'] as $col) {
                 $path = $attendance->{$col};
                 if ($path) {
-                    if (str_starts_with($path, 'uploads/')) {
+                    if (str_starts_with($path, 'data:image/')) {
+                        // Stored directly in DB; clearing column deletes it
+                        $filesDeleted++;
+                    } elseif (str_starts_with($path, 'uploads/')) {
                         $full = public_path($path);
                         if (file_exists($full) && @unlink($full)) {
                             $filesDeleted++;

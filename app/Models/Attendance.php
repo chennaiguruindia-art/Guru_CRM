@@ -78,6 +78,9 @@ class Attendance extends Model
         if (! $path) {
             return null;
         }
+        if (str_starts_with($path, 'data:image/')) {
+            return $path;
+        }
         if (str_starts_with($path, 'uploads/')) {
             return asset($path);
         }

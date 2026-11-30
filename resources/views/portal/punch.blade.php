@@ -156,7 +156,7 @@
                     @if(!$hasCheckedIn)
                         @if($checkInWindow['allowed'] ?? false)
                             {{-- ENABLED --}}
-                            <form method="POST" action="{{ route('portal.punch_in') }}" id="punchInForm">
+                            <form method="POST" action="{{ route('portal.punch_in') }}" id="punchInForm" enctype="multipart/form-data">
                                 @csrf
                                 <input type="hidden" name="latitude" class="geo-lat" value="{{ session('login_latitude') }}">
                                 <input type="hidden" name="longitude" class="geo-lng" value="{{ session('login_longitude') }}">
@@ -204,7 +204,7 @@
                             </span>
                         </div>
                         {{-- ENABLED (Ready for checkout) --}}
-                        <form method="POST" action="{{ route('portal.punch_out') }}" id="punchOutForm">
+                        <form method="POST" action="{{ route('portal.punch_out') }}" id="punchOutForm" enctype="multipart/form-data">
                             @csrf
                             <input type="hidden" name="latitude" class="geo-lat" value="{{ session('login_latitude') }}">
                             <input type="hidden" name="longitude" class="geo-lng" value="{{ session('login_longitude') }}">
@@ -440,7 +440,7 @@
 
         captureBtn.addEventListener('click', function () {
             if (!video.videoWidth) return;
-            const maxW = 640;
+            const maxW = 480;
             const scale = Math.min(1, maxW / video.videoWidth);
             canvas.width = Math.round(video.videoWidth * scale);
             canvas.height = Math.round(video.videoHeight * scale);
@@ -448,7 +448,7 @@
             ctx.translate(canvas.width, 0);
             ctx.scale(-1, 1);
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            setSelfieReady(canvas.toDataURL('image/jpeg', 0.78));
+            setSelfieReady(canvas.toDataURL('image/jpeg', 0.72));
         });
 
         retakeBtn.addEventListener('click', function () {

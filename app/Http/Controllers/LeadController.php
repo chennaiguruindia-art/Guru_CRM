@@ -24,7 +24,7 @@ class LeadController extends Controller
      * /leads is the resource base behind Cold Calls: same list, no sidebar
      * entry of its own now that Visits has been dropped from the menu.
      */
-    public function index(Request $request): View|JsonResponse
+    public function index(Request $request): View|JsonResponse|StreamedResponse
     {
         return $this->listing($request, 'cold_call', Lead::CHANNELS['cold_call']);
     }
@@ -33,7 +33,7 @@ class LeadController extends Controller
      * Cold Calls / Direct Call: only shows visits with source = Cold Call.
      * Existing Client and Promotion Email visits are excluded.
      */
-    public function coldCalls(Request $request): View|JsonResponse
+    public function coldCalls(Request $request): View|JsonResponse|StreamedResponse
     {
         return $this->listing($request, 'cold_call', Lead::CHANNELS['cold_call']);
     }
@@ -41,7 +41,7 @@ class LeadController extends Controller
     /**
      * Promotion Email / Call — the same Visit records, filtered to that channel.
      */
-    public function promotionEmails(Request $request): View|JsonResponse
+    public function promotionEmails(Request $request): View|JsonResponse|StreamedResponse
     {
         return $this->listing($request, 'promotion_email', Lead::CHANNELS['promotion_email']);
     }
@@ -49,7 +49,7 @@ class LeadController extends Controller
     /**
      * Existing Client Visit — the same Visit records, filtered to that channel.
      */
-    public function clientVisits(Request $request): View|JsonResponse
+    public function clientVisits(Request $request): View|JsonResponse|StreamedResponse
     {
         return $this->listing($request, 'existing_client', Lead::CHANNELS['existing_client']);
     }
@@ -58,7 +58,7 @@ class LeadController extends Controller
      * @param  string       $channel       Sidebar key: drives the heading and the Add button.
      * @param  string|null  $sourceFilter  null lists every Visit regardless of channel.
      */
-    private function listing(Request $request, string $channel, ?string $sourceFilter): View|JsonResponse
+    private function listing(Request $request, string $channel, ?string $sourceFilter): View|JsonResponse|StreamedResponse
     {
         $query = Lead::with(['assignedTo', 'createdBy'])->latest();
 
@@ -104,6 +104,26 @@ class LeadController extends Controller
             }
         }
 
+        // Handle Excel (UTF-8 CSV) or PDF export for the current channel & filters
+        if ($request->input('export') === 'excel') {
+            return $this->exportChannelExcel($query->with('branch')->get(), $channel);
+        }
+
+        if ($request->input('export') === 'pdf') {
+            $exportLeads = $query->with('branch')->get();
+            $pageTitle = Lead::CHANNEL_LISTS[$channel][0] ?? 'Leads Report';
+            $branchLabel = $request->filled('branch_id')
+                ? (Branch::find($request->input('branch_id'))?->display_name ?? 'All Branches')
+                : ($request->user()?->branchLabel() ?? 'All Branches');
+
+            return view('leads.export-pdf', [
+                'leads' => $exportLeads,
+                'channel' => $channel,
+                'pageTitle' => $pageTitle,
+                'branchLabel' => $branchLabel,
+            ]);
+        }
+
         $leads = $query->paginate(15)->withQueryString();
         $users = User::where('status', 'active')->get();
 
@@ -120,6 +140,111 @@ class LeadController extends Controller
         }
 
         return view('leads.index', compact('leads', 'users', 'channel', 'sources', 'branches'));
+    }
+
+    /**
+     * Stream an Excel-ready UTF-8 CSV export for Cold Calls, Promotion Emails, or Existing Client Visits.
+     */
+    private function exportChannelExcel($leads, string $channel): StreamedResponse
+    {
+        $slug = match ($channel) {
+            'promotion_email' => 'promotion_emails',
+            'existing_client' => 'existing_client_visits',
+            default => 'cold_calls',
+        };
+        $fileName = "{$slug}_" . now('Asia/Kolkata')->format('Y-m-d') . '.csv';
+
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
+        ];
+
+        return response()->stream(function () use ($leads, $channel) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            if ($channel === 'promotion_email') {
+                fputcsv($handle, [
+                    'Lead ID', 'Mode of Approach', 'Company Name', 'Name',
+                    'Contact Person', 'Designation', 'Email', 'Phone',
+                    'Location', 'Employee', 'Status', 'Branch',
+                    'Follow-up Date', 'Remarks', 'Created Date',
+                ]);
+                foreach ($leads as $lead) {
+                    fputcsv($handle, [
+                        $lead->lead_code,
+                        $lead->mode_of_approach ?: 'Email',
+                        $lead->company_name ?: $lead->name,
+                        $lead->name,
+                        $lead->contact_person ?: '-',
+                        $lead->designation ?: '-',
+                        $lead->email ?: '-',
+                        $lead->phone ?: '-',
+                        $lead->city ?: ($lead->state ?: '-'),
+                        $lead->employee_name ?: ($lead->assignedTo?->name ?? '-'),
+                        $lead->status,
+                        $lead->branch?->display_name ?? '-',
+                        $lead->follow_up_date ? $lead->follow_up_date->format('d M Y') : '-',
+                        $lead->remarks ?: '-',
+                        $lead->created_at ? $lead->created_at->format('d M Y') : '-',
+                    ]);
+                }
+            } elseif ($channel === 'existing_client') {
+                fputcsv($handle, [
+                    'Visit ID', 'Site Name', 'Company Name', 'Site Contact Person',
+                    'Designation', 'Phone', 'Operation Team Employee', 'Purpose of Visit',
+                    'Area & Location', 'Address', 'Status', 'Branch',
+                    'Follow-up Date', 'Remarks', 'Created Date',
+                ]);
+                foreach ($leads as $lead) {
+                    fputcsv($handle, [
+                        $lead->lead_code,
+                        $lead->name,
+                        $lead->company_name ?: '-',
+                        $lead->contact_person ?: '-',
+                        $lead->designation ?: '-',
+                        $lead->phone ?: '-',
+                        $lead->employee_name ?: ($lead->assignedTo?->name ?? '-'),
+                        $lead->purpose_of_visit ?: 'Routine Inspection',
+                        $lead->area ?: ($lead->city ?: '-'),
+                        $lead->address ?: '-',
+                        $lead->status,
+                        $lead->branch?->display_name ?? '-',
+                        $lead->follow_up_date ? $lead->follow_up_date->format('d M Y') : '-',
+                        $lead->remarks ?: '-',
+                        $lead->created_at ? $lead->created_at->format('d M Y') : '-',
+                    ]);
+                }
+            } else {
+                fputcsv($handle, [
+                    'Visit ID', 'Site / Company', 'Company Name', 'Phone', 'Email',
+                    'Source', 'Service Interest', 'Status', 'Priority',
+                    'Employee', 'Location', 'Branch',
+                    'Follow-up Date', 'Remarks', 'Created Date',
+                ]);
+                foreach ($leads as $lead) {
+                    fputcsv($handle, [
+                        $lead->lead_code,
+                        $lead->name,
+                        $lead->company_name ?: '-',
+                        $lead->phone ?: '-',
+                        $lead->email ?: '-',
+                        $lead->source,
+                        $lead->interested_service ?: '-',
+                        $lead->status,
+                        $lead->priority ?: '-',
+                        $lead->employee_name ?: ($lead->assignedTo?->name ?? '-'),
+                        $lead->area ?: ($lead->city ?: '-'),
+                        $lead->branch?->display_name ?? '-',
+                        $lead->follow_up_date ? $lead->follow_up_date->format('d M Y') : '-',
+                        $lead->remarks ?: '-',
+                        $lead->created_at ? $lead->created_at->format('d M Y') : '-',
+                    ]);
+                }
+            }
+
+            fclose($handle);
+        }, 200, $headers);
     }
 
     /**

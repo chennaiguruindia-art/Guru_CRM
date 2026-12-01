@@ -23,7 +23,28 @@
         <h4 class="fw-bold mb-0 text-dark"><i class="bi {{ $pageIcon }} text-success me-2"></i>{{ $pageTitle }}</h4>
         <p class="text-muted small mb-0">{{ $pageSubtitle }}</p>
     </div>
-    <div class="d-flex gap-2 align-items-center">
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <div class="dropdown">
+            <button class="btn btn-outline-primary shadow-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="bi bi-download me-1"></i> Download
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                <li>
+                    <a class="dropdown-item d-flex align-items-center gap-2" id="exportExcelBtn"
+                       href="{{ route($listRoute, array_merge(request()->query(), ['export' => 'excel'])) }}">
+                        <i class="bi bi-file-earmark-excel-fill text-success"></i>
+                        <span>Download Excel (.csv)</span>
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item d-flex align-items-center gap-2" id="exportPdfBtn" target="_blank"
+                       href="{{ route($listRoute, array_merge(request()->query(), ['export' => 'pdf'])) }}">
+                        <i class="bi bi-file-earmark-pdf-fill text-danger"></i>
+                        <span>Download PDF</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
         <a href="{{ route('leads.sample_template') }}" class="btn btn-outline-success shadow-sm" title="Download Sample CSV Data Template">
             <i class="bi bi-file-earmark-arrow-down me-1"></i> Sample CSV
         </a>
@@ -405,7 +426,21 @@ if (visitRegion && visitForm) {
     let searchTimer;
 
     const applyFilters = () => {
-        const url = visitForm.action + '?' + new URLSearchParams(new FormData(visitForm)).toString();
+        const params = new URLSearchParams(new FormData(visitForm));
+        const url = visitForm.action + '?' + params.toString();
+
+        const excelBtn = document.getElementById('exportExcelBtn');
+        const pdfBtn = document.getElementById('exportPdfBtn');
+        if (excelBtn) {
+            const p = new URLSearchParams(params);
+            p.set('export', 'excel');
+            excelBtn.href = visitForm.action + '?' + p.toString();
+        }
+        if (pdfBtn) {
+            const p = new URLSearchParams(params);
+            p.set('export', 'pdf');
+            pdfBtn.href = visitForm.action + '?' + p.toString();
+        }
 
         fetch(url)
             .then((res) => {

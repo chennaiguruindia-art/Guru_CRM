@@ -45,9 +45,6 @@
                 </li>
             </ul>
         </div>
-        <a href="{{ route('leads.sample_template') }}" class="btn btn-outline-success shadow-sm" title="Download Sample CSV Data Template">
-            <i class="bi bi-file-earmark-arrow-down me-1"></i> Sample CSV
-        </a>
         <a href="{{ $createUrl }}" class="btn btn-success shadow-sm">
             <i class="bi bi-plus-lg me-1"></i> Add New Visit
         </a>

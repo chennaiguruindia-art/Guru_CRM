@@ -9,7 +9,7 @@
     <style>
         @page {
             size: A4 landscape;
-            margin: 10mm;
+            margin: 0;
         }
         body {
             background: #f8fafc;
@@ -36,7 +36,8 @@
             vertical-align: middle;
         }
         @media print {
-            body { background: #ffffff; margin: 0; }
+            body { background: #ffffff; margin: 0; padding: 10mm; }
+            .container-fluid { padding: 0 !important; }
             .report-sheet { box-shadow: none; padding: 0; border-radius: 0; }
             .no-print { display: none !important; }
         }

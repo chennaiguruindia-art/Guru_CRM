@@ -107,7 +107,7 @@ Route::get('/', function () {
     if (! Auth::check()) {
         return redirect()->route('login');
     }
-    if (! Auth::user()->hasAnyRole(['super-admin', 'admin'])) {
+    if (! Auth::user()->hasRole(['super-admin', 'admin'])) {
         return redirect()->route('portal.punch');
     }
     return redirect()->route('dashboard');
@@ -135,6 +135,8 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
     Route::get('/portal/attendance', [PortalController::class, 'attendance'])->name('portal.attendance');
     Route::get('/portal/profile', [PortalController::class, 'profile'])->name('portal.profile');
     Route::post('/portal/profile', [PortalController::class, 'updateProfile'])->name('portal.profile.update');
+    Route::get('/portal/profile/documents/{type}', [PortalController::class, 'downloadProfileDocument'])
+        ->name('portal.profile.documents.download');
     Route::redirect('/portal/family', '/portal/profile');
     Route::get('/portal/payslips', [PortalController::class, 'payslips'])->name('portal.payslips');
     Route::get('/portal/payslips/{month}', [PortalController::class, 'showPayslip'])->name('portal.payslip.show');
@@ -224,6 +226,8 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
         ->name('hrm.payslips.destroy')->middleware('permission:' . $pickPermission('employees', 'delete'));
 
     $resourceWithPerms('employees', EmployeeController::class, 'employees');
+    Route::get('/employees/{employee}/documents/{type}', [EmployeeController::class, 'downloadDocument'])
+        ->name('employees.documents.download')->middleware('permission:' . $pickPermission('employees', 'view'));
     $resourceWithPerms('tasks', TaskController::class, 'tasks');
 
     Route::get('/attendance', [AttendanceController::class, 'index'])

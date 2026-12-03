@@ -365,4 +365,48 @@ class EmployeeController extends Controller
 
         return redirect()->route('employees.index')->with('success', 'Employee deleted successfully!');
     }
+
+    /**
+     * Download an employee's private uploaded document (Admin / Super Admin).
+     */
+    public function downloadDocument(Request $request, Employee $employee, string $type): \Illuminate\Http\Response
+    {
+        $user = $request->user();
+        if ($user && ! $user->canSeeAllBranches() && $employee->branch_id !== $user->branchId()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $documentColumns = [
+            'aadhaar' => 'aadhaar_document_path',
+            'bank-account' => 'bank_account_document_path',
+            'experience-letter' => 'experience_letter_path',
+            'degree-certificate' => 'degree_certificate_path',
+            'marksheet' => 'marksheet_path',
+            'relieving-letter' => 'relieving_letter_path',
+            'payslip-1' => 'previous_payslip_1_path',
+            'payslip-2' => 'previous_payslip_2_path',
+            'payslip-3' => 'previous_payslip_3_path',
+        ];
+        abort_unless(isset($documentColumns[$type]), 404);
+
+        $path = $employee->{$documentColumns[$type]};
+        abort_unless(filled($path), 404);
+
+        if (str_starts_with($path, 'fw-doc/')) {
+            $full = storage_path('framework/views/' . substr($path, strlen('fw-doc/')));
+            abort_unless(file_exists($full), 404);
+            $contents = file_get_contents($full);
+        } else {
+            abort_unless(\Illuminate\Support\Facades\Storage::disk('local')->exists($path), 404);
+            $contents = \Illuminate\Support\Facades\Storage::disk('local')->get($path);
+        }
+        abort_unless(\is_string($contents), 404);
+
+        return response($contents, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . $employee->employee_code . '-' . $type . '.pdf"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
 }

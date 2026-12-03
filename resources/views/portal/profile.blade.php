@@ -92,7 +92,7 @@
             </div>
 
             <div class="card-body p-4">
-                <form method="POST" action="{{ route('portal.profile.update') }}">
+                <form method="POST" action="{{ route('portal.profile.update') }}" enctype="multipart/form-data">
                     @csrf
 
                     <h6 class="fw-bold text-success border-bottom pb-2 mb-3">
@@ -211,6 +211,83 @@
                         </div>
                     </div>
 
+                    <h6 class="fw-bold text-primary border-bottom pb-2 mb-3">
+                        <i class="bi bi-file-earmark-pdf me-1"></i>Employment Documents
+                    </h6>
+                    <p class="text-muted small mb-3">
+                        Upload PDF files up to 5 MB. Aadhaar, bank proof, degree certificate and marksheet are required.
+                        If you have previous work experience, an experience letter is required. Relieving letter and
+                        payslips are optional.
+                    </p>
+
+                    <div class="form-check mb-3">
+                        <input type="hidden" name="has_previous_experience" value="0">
+                        <input type="checkbox" name="has_previous_experience" value="1" id="has_previous_experience"
+                               class="form-check-input @error('has_previous_experience') is-invalid @enderror"
+                               {{ old('has_previous_experience', $employee?->has_previous_experience) ? 'checked' : '' }}>
+                        <label class="form-check-label small fw-semibold" for="has_previous_experience">
+                            I have previous work experience
+                        </label>
+                        @error('has_previous_experience') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+
+                    @php
+                        $profileDocuments = [
+                            ['aadhaar_document', 'Aadhaar Card PDF', 'aadhaar_document_path', 'aadhaar', true],
+                            ['bank_account_document', 'Bank Account Proof PDF', 'bank_account_document_path', 'bank-account', true],
+                            ['experience_letter', 'Experience Letter PDF', 'experience_letter_path', 'experience-letter', false],
+                            ['degree_certificate', 'Degree Certificate PDF', 'degree_certificate_path', 'degree-certificate', true],
+                            ['marksheet', 'Marksheet PDF', 'marksheet_path', 'marksheet', true],
+                            ['relieving_letter', 'Relieving Letter PDF', 'relieving_letter_path', 'relieving-letter', false],
+                        ];
+                    @endphp
+                    <div class="row g-3 mb-4">
+                        @foreach($profileDocuments as [$input, $label, $column, $type, $required])
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">
+                                    {{ $label }}
+                                    @if($required)
+                                        <span class="text-danger">*</span>
+                                    @endif
+                                    @if($input === 'experience_letter')
+                                        <span class="text-muted">(if experienced)</span>
+                                    @endif
+                                </label>
+                                <input type="file" name="{{ $input }}" accept="application/pdf,.pdf"
+                                       class="form-control @error($input) is-invalid @enderror"
+                                       @if($required && ! $employee?->{$column}) required @endif
+                                       @if($input === 'experience_letter' && ! $employee?->{$column}) data-required-if-experienced="true" @endif>
+                                @error($input) <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                @if($employee?->{$column})
+                                    <a class="small d-inline-block mt-1" href="{{ route('portal.profile.documents.download', $type) }}">
+                                        <i class="bi bi-download me-1"></i>View uploaded document
+                                    </a>
+                                @endif
+                            </div>
+                        @endforeach
+
+                        @for($month = 1; $month <= 3; $month++)
+                            @php
+                                $input = 'previous_payslip_' . $month;
+                                $column = $input . '_path';
+                                $type = 'payslip-' . $month;
+                            @endphp
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">
+                                    Payslip for {{ now('Asia/Kolkata')->subMonths($month)->format('F Y') }} (optional)
+                                </label>
+                                <input type="file" name="{{ $input }}" accept="application/pdf,.pdf"
+                                       class="form-control @error($input) is-invalid @enderror">
+                                @error($input) <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                @if($employee?->{$column})
+                                    <a class="small d-inline-block mt-1" href="{{ route('portal.profile.documents.download', $type) }}">
+                                        <i class="bi bi-download me-1"></i>View uploaded payslip
+                                    </a>
+                                @endif
+                            </div>
+                        @endfor
+                    </div>
+
                     <div class="d-flex justify-content-end gap-2 pt-2 border-top">
                         <button type="submit" class="btn btn-success px-4 py-2 fw-semibold shadow-sm">
                             <i class="bi bi-save me-1"></i>Save Personal Details
@@ -221,4 +298,19 @@
         </div>
     </div>
 </div>
+@push('scripts')
+<script>
+    const experienceCheckbox = document.getElementById('has_previous_experience');
+    const experienceLetterInput = document.querySelector('[data-required-if-experienced]');
+
+    if (experienceCheckbox && experienceLetterInput) {
+        const updateExperienceRequirement = () => {
+            experienceLetterInput.required = experienceCheckbox.checked;
+        };
+
+        experienceCheckbox.addEventListener('change', updateExperienceRequirement);
+        updateExperienceRequirement();
+    }
+</script>
+@endpush
 @endsection

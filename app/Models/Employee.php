@@ -20,11 +20,16 @@ class Employee extends Model
         'father_occupation', 'mother_occupation', 'parent_address',
         'emergency_contact_relation', 'marital_status', 'spouse_name',
         'bank_name', 'bank_account_number', 'bank_ifsc', 'pan_number', 'uan_number', 'pf_number',
+        'has_previous_experience', 'aadhaar_document_path', 'bank_account_document_path',
+        'experience_letter_path', 'degree_certificate_path', 'marksheet_path',
+        'relieving_letter_path', 'previous_payslip_1_path', 'previous_payslip_2_path',
+        'previous_payslip_3_path',
         'basic_salary', 'da', 'bonus', 'leave_encashment', 'hra', 'conveyance_allowance', 'special_allowance', 'other_allowance',
         'custom_pf_deduction', 'custom_esi_deduction', 'custom_pt_deduction'
     ];
 
     protected $casts = [
+        'has_previous_experience' => 'boolean',
         'joining_date' => 'date',
         'dob' => 'date',
         'salary' => 'decimal:2',

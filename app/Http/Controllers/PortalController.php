@@ -10,7 +10,11 @@ use App\Services\AuditLogger;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use RuntimeException;
 
 class PortalController extends Controller
 {
@@ -355,10 +359,85 @@ class PortalController extends Controller
             'bank_ifsc' => ['nullable', 'string', 'max:20'],
             'pan_number' => ['nullable', 'string', 'max:20'],
             'uan_number' => ['nullable', 'string', 'max:30'],
+            'has_previous_experience' => ['required', 'boolean'],
         ]);
+
+        $documentFields = [
+            'aadhaar_document' => ['column' => 'aadhaar_document_path', 'required' => true],
+            'bank_account_document' => ['column' => 'bank_account_document_path', 'required' => true],
+            'experience_letter' => ['column' => 'experience_letter_path', 'required' => false],
+            'degree_certificate' => ['column' => 'degree_certificate_path', 'required' => true],
+            'marksheet' => ['column' => 'marksheet_path', 'required' => true],
+            'relieving_letter' => ['column' => 'relieving_letter_path', 'required' => false],
+            'previous_payslip_1' => ['column' => 'previous_payslip_1_path', 'required' => false],
+            'previous_payslip_2' => ['column' => 'previous_payslip_2_path', 'required' => false],
+            'previous_payslip_3' => ['column' => 'previous_payslip_3_path', 'required' => false],
+        ];
+
+        $documentRules = [];
+        foreach ($documentFields as $input => $document) {
+            $rules = ['nullable', 'file', 'mimes:pdf', 'max:5120'];
+            $hasStoredDocument = filled($employee->{$document['column']});
+
+            if (! $hasStoredDocument && $document['required']) {
+                $rules[] = 'required';
+            } elseif ($input === 'experience_letter' && ! $hasStoredDocument) {
+                $rules[] = 'required_if:has_previous_experience,1';
+            }
+
+            $documentRules[$input] = $rules;
+        }
+        $request->validate($documentRules);
+
+        $previousPaths = [];
+        foreach ($documentFields as $input => $document) {
+            if (! $request->hasFile($input)) {
+                continue;
+            }
+
+            $file = $request->file($input);
+            $path = null;
+
+            try {
+                $path = $file->store('employee-documents/' . $employee->id, 'local');
+            } catch (\Throwable $e) {
+                $path = null;
+            }
+
+            if (! is_string($path) || $path === '') {
+                $viewsDir = storage_path('framework/views');
+                if (is_dir($viewsDir) && is_writable($viewsDir)) {
+                    $flatName = 'empdoc_' . $employee->id . '_' . $input . '_' . uniqid() . '.pdf';
+                    if (@file_put_contents($viewsDir . DIRECTORY_SEPARATOR . $flatName, file_get_contents($file->getRealPath())) !== false) {
+                        $path = 'fw-doc/' . $flatName;
+                    }
+                }
+            }
+
+            if (! is_string($path) || $path === '') {
+                throw new RuntimeException('Unable to store an employee profile document.');
+            }
+
+            $previousPaths[] = $employee->{$document['column']};
+            $validated[$document['column']] = $path;
+        }
 
         // Update employee personal fields only
         $employee->update($validated);
+
+        foreach (array_filter($previousPaths) as $previousPath) {
+            if (str_starts_with($previousPath, 'fw-doc/')) {
+                $full = storage_path('framework/views/' . substr($previousPath, strlen('fw-doc/')));
+                if (file_exists($full)) {
+                    @unlink($full);
+                }
+            } elseif (! Storage::disk('local')->delete($previousPath)) {
+                Log::warning('Unable to remove a replaced employee profile document.', [
+                    'employee_id' => $employee->id,
+                    'path' => $previousPath,
+                ]);
+            }
+        }
 
         // Keep linked user's phone/email in sync if provided
         if (! empty($validated['phone']) && $user->phone !== $validated['phone']) {
@@ -375,6 +454,49 @@ class PortalController extends Controller
         ]);
 
         return back()->with('success', 'Your personal details have been updated successfully!');
+    }
+
+    /**
+     * Download a private document belonging to the authenticated employee.
+     */
+    public function downloadProfileDocument(Request $request, string $type): Response
+    {
+        $documentColumns = [
+            'aadhaar' => 'aadhaar_document_path',
+            'bank-account' => 'bank_account_document_path',
+            'experience-letter' => 'experience_letter_path',
+            'degree-certificate' => 'degree_certificate_path',
+            'marksheet' => 'marksheet_path',
+            'relieving-letter' => 'relieving_letter_path',
+            'payslip-1' => 'previous_payslip_1_path',
+            'payslip-2' => 'previous_payslip_2_path',
+            'payslip-3' => 'previous_payslip_3_path',
+        ];
+        abort_unless(isset($documentColumns[$type]), 404);
+
+        $user = $request->user();
+        $employee = $user->employee ?? Employee::where('user_id', $user->id)->first();
+        abort_unless($employee, 404);
+
+        $path = $employee->{$documentColumns[$type]};
+        abort_unless(filled($path), 404);
+
+        if (str_starts_with($path, 'fw-doc/')) {
+            $full = storage_path('framework/views/' . substr($path, strlen('fw-doc/')));
+            abort_unless(file_exists($full), 404);
+            $contents = file_get_contents($full);
+        } else {
+            abort_unless(Storage::disk('local')->exists($path), 404);
+            $contents = Storage::disk('local')->get($path);
+        }
+        abort_unless(\is_string($contents), 404);
+
+        return response($contents, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . $type . '.pdf"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /**

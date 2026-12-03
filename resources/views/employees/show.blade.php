@@ -121,6 +121,50 @@
     </div>
 </div>
 
+{{-- Uploaded Employment Documents --}}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-semibold text-dark"><i class="bi bi-file-earmark-pdf text-primary me-2"></i>Uploaded Employment Documents</h6>
+        @if($employee->has_previous_experience)
+            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Has Previous Experience</span>
+        @else
+            <span class="badge bg-light text-muted border">Fresher / No Prior Experience</span>
+        @endif
+    </div>
+    <div class="card-body">
+        @php
+            $adminDocs = [
+                ['Aadhaar Card PDF', 'aadhaar_document_path', 'aadhaar'],
+                ['Bank Account Proof PDF', 'bank_account_document_path', 'bank-account'],
+                ['Degree Certificate PDF', 'degree_certificate_path', 'degree-certificate'],
+                ['Marksheet PDF', 'marksheet_path', 'marksheet'],
+                ['Experience Letter PDF', 'experience_letter_path', 'experience-letter'],
+                ['Relieving Letter PDF', 'relieving_letter_path', 'relieving-letter'],
+                ['Past Month 1 Payslip', 'previous_payslip_1_path', 'payslip-1'],
+                ['Past Month 2 Payslip', 'previous_payslip_2_path', 'payslip-2'],
+                ['Past Month 3 Payslip', 'previous_payslip_3_path', 'payslip-3'],
+            ];
+        @endphp
+        <div class="row g-3">
+            @foreach($adminDocs as [$label, $col, $type])
+                <div class="col-md-4 col-sm-6">
+                    <div class="p-2 px-3 rounded border bg-light d-flex align-items-center justify-content-between gap-2">
+                        <span class="small fw-semibold text-dark">{{ $label }}</span>
+                        @if($employee->{$col})
+                            <a href="{{ route('employees.documents.download', [$employee, $type]) }}"
+                               class="btn btn-sm btn-outline-success rounded-pill px-2 py-0" style="font-size: 0.75rem;">
+                                <i class="bi bi-download me-1"></i>PDF
+                            </a>
+                        @else
+                            <span class="badge bg-secondary-subtle text-secondary" style="font-size: 0.7rem;">Not Uploaded</span>
+                        @endif
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </div>
+</div>
+
 {{-- Recent Attendance History --}}
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-header bg-white border-bottom py-3">

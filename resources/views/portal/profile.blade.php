@@ -239,6 +239,7 @@
                             ['degree_certificate', 'Degree Certificate PDF', 'degree_certificate_path', 'degree-certificate', true],
                             ['marksheet', 'Marksheet PDF', 'marksheet_path', 'marksheet', true],
                             ['relieving_letter', 'Relieving Letter PDF', 'relieving_letter_path', 'relieving-letter', false],
+                            ['previous_payslip_1', 'Payslip PDF', 'previous_payslip_1_path', 'payslip-1', false],
                         ];
                     @endphp
                     <div class="row g-3 mb-4">
@@ -265,27 +266,6 @@
                                 @endif
                             </div>
                         @endforeach
-
-                        @for($month = 1; $month <= 3; $month++)
-                            @php
-                                $input = 'previous_payslip_' . $month;
-                                $column = $input . '_path';
-                                $type = 'payslip-' . $month;
-                            @endphp
-                            <div class="col-md-6">
-                                <label class="form-label small fw-semibold">
-                                    Payslip for {{ now('Asia/Kolkata')->subMonths($month)->format('F Y') }} (optional)
-                                </label>
-                                <input type="file" name="{{ $input }}" accept="application/pdf,.pdf"
-                                       class="form-control @error($input) is-invalid @enderror">
-                                @error($input) <div class="invalid-feedback">{{ $message }}</div> @enderror
-                                @if($employee?->{$column})
-                                    <a class="small d-inline-block mt-1" href="{{ route('portal.profile.documents.download', $type) }}">
-                                        <i class="bi bi-download me-1"></i>View uploaded payslip
-                                    </a>
-                                @endif
-                            </div>
-                        @endfor
                     </div>
 
                     <div class="d-flex justify-content-end gap-2 pt-2 border-top">

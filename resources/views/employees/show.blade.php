@@ -140,9 +140,7 @@
                 ['Marksheet PDF', 'marksheet_path', 'marksheet'],
                 ['Experience Letter PDF', 'experience_letter_path', 'experience-letter'],
                 ['Relieving Letter PDF', 'relieving_letter_path', 'relieving-letter'],
-                ['Past Month 1 Payslip', 'previous_payslip_1_path', 'payslip-1'],
-                ['Past Month 2 Payslip', 'previous_payslip_2_path', 'payslip-2'],
-                ['Past Month 3 Payslip', 'previous_payslip_3_path', 'payslip-3'],
+                ['Payslip PDF', 'previous_payslip_1_path', 'payslip-1'],
             ];
         @endphp
         <div class="row g-3">

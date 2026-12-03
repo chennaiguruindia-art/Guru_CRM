@@ -53,7 +53,7 @@ class CompanyStaffSeeder extends Seeder
             $chennaiAdmin = User::updateOrCreate(
                 ['email' => 'admin.chennai@guru.com'],
                 [
-                    'name' => 'Ponarasi',
+                    'name' => 'Ponnarasi',
                     'username' => 'admin.chennai',
                     'phone' => '9176625631',
                     'branch_id' => $chennai->id,

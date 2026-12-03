@@ -161,7 +161,7 @@ class LeadController extends BaseApiController
     public function convert(Request $request, Lead $lead, LeadConversionService $service): JsonResponse
     {
         $user = $request->user();
-        if (! ($user?->can('leads.convert') || $user?->hasRole(['super-admin', 'admin']))) {
+        if (! ($user?->can('leads.convert') || $user?->hasAnyRole(['super-admin', 'admin']))) {
             return $this->errorResponse('You do not have permission to convert visits to clients.', 403);
         }
 

@@ -107,7 +107,7 @@ Route::get('/', function () {
     if (! Auth::check()) {
         return redirect()->route('login');
     }
-    if (! Auth::user()->hasRole(['super-admin', 'admin'])) {
+    if (! Auth::user()->hasAnyRole(['super-admin', 'admin'])) {
         return redirect()->route('portal.punch');
     }
     return redirect()->route('dashboard');

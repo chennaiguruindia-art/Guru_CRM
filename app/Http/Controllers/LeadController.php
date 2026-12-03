@@ -742,7 +742,7 @@ class LeadController extends Controller
 
     public function convert(Request $request, Lead $lead, LeadConversionService $service): RedirectResponse|JsonResponse
     {
-        abort_unless($request->user()?->can('leads.convert') || $request->user()?->hasRole(['super-admin', 'admin']), 403);
+        abort_unless($request->user()?->can('leads.convert') || $request->user()?->hasAnyRole(['super-admin', 'admin']), 403);
 
         $request->validate([
             'create_project' => ['nullable', 'boolean'],

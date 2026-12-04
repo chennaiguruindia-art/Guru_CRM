@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Learn how information is handled when you use {{ config('app.name', 'the CRM') }}.">
     <title>Privacy Policy | {{ config('app.name', 'CRM') }}</title>
+    <link rel="icon" type="image/png" href="{{ asset('logo/favicon.png') }}">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
+    <link rel="apple-touch-icon" href="{{ asset('logo/favicon.png') }}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/app-custom.css') }}">
     <style>

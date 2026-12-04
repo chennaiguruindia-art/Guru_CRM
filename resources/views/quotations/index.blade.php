@@ -1,13 +1,23 @@
 @extends('layouts.app')
-@section('title','Quotations')
+@section('title', 'Quotations')
 
 @section('content')
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
     <div>
         <h4 class="fw-bold mb-0 text-dark"><i class="bi bi-file-text-fill text-success me-2"></i>Quotations</h4>
-        <p class="text-muted small mb-0">Create and manage all client quotations.</p>
+        <p class="text-muted small mb-0">Create, import, and manage all client quotations.</p>
     </div>
-    <a href="{{ route('quotations.create') }}" class="btn btn-success shadow-sm"><i class="bi bi-plus-lg me-1"></i>New Quotation</a>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <a href="{{ route('quotations.sample_template') }}" class="btn btn-outline-success shadow-sm" title="Download Sample CSV Template">
+            <i class="bi bi-file-earmark-arrow-down me-1"></i>Sample Data
+        </a>
+        <button type="button" class="btn btn-outline-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#importQuotationsModal">
+            <i class="bi bi-file-earmark-excel me-1"></i>Import Excel / CSV
+        </button>
+        <a href="{{ route('quotations.create') }}" class="btn btn-success shadow-sm">
+            <i class="bi bi-plus-lg me-1"></i>Add Quotation
+        </a>
+    </div>
 </div>
 
 {{-- Filters --}}
@@ -15,14 +25,16 @@
     <div class="card-body py-3">
         <form method="GET" action="{{ route('quotations.index') }}">
             <div class="row g-2">
-                <div class="col-12 col-md-4">
-                    <input type="text" name="search" class="form-control form-control-sm" placeholder="Search quotation number, client…" value="{{ request('search') }}">
+                <div class="col-12 col-md-5">
+                    <input type="text" name="search" class="form-control form-control-sm"
+                           placeholder="Search quotation no, client name, contact, service, area…"
+                           value="{{ request('search') }}">
                 </div>
-                <div class="col-6 col-md-2">
+                <div class="col-6 col-md-3">
                     <select name="status" class="form-select form-select-sm">
                         <option value="">All Statuses</option>
-                        @foreach(['Draft','Sent','Under Review','Approved','Rejected','Expired'] as $s)
-                            <option value="{{ $s }}" @selected(request('status')===$s)>{{ $s }}</option>
+                        @foreach(['Draft', 'Pending', 'Sent', 'Under Review', 'Approved', 'Rejected', 'Expired'] as $s)
+                            <option value="{{ $s }}" @selected(request('status') === $s)>{{ $s }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -41,49 +53,70 @@
             <thead>
                 <tr>
                     <th>Quotation No</th>
-                    <th>Client</th>
                     <th>Date</th>
-                    <th>Valid Until</th>
-                    <th>Amount</th>
+                    <th>Client Name</th>
+                    <th>Contact</th>
+                    <th>Type of Service</th>
+                    <th>Area</th>
+                    <th>Frequency</th>
+                    <th>Approx. Value</th>
+                    <th>Approved Value</th>
                     <th>Status</th>
-                    <th>Sales Person</th>
                     <th class="text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($quotations as $quotation)
                 <tr>
-                    <td><a href="{{ route('quotations.show',$quotation) }}" class="fw-semibold text-success text-decoration-none">{{ $quotation->quotation_number }}</a></td>
                     <td>
-                        <div class="fw-semibold small">{{ $quotation->customer?->name ?? '—' }}</div>
+                        <a href="{{ route('quotations.show', $quotation) }}" class="fw-semibold text-success text-decoration-none">
+                            {{ $quotation->quotation_number }}
+                        </a>
                     </td>
-                    <td class="small">{{ $quotation->date?->format('d M Y') }}</td>
-                    <td class="small {{ $quotation->valid_until && $quotation->valid_until->isPast() && $quotation->status !== 'Approved' ? 'text-danger' : '' }}">
-                        {{ $quotation->valid_until?->format('d M Y') ?? '—' }}
+                    <td class="small text-nowrap">{{ $quotation->date?->format('d M Y') }}</td>
+                    <td>
+                        <div class="fw-semibold small text-dark">{{ $quotation->client_name ?: ($quotation->customer?->name ?? '—') }}</div>
+                        @if($quotation->client_address)
+                            <div class="text-muted text-truncate" style="max-width: 180px; font-size: 0.75rem;" title="{{ $quotation->client_address }}">
+                                {{ $quotation->client_address }}
+                            </div>
+                        @endif
                     </td>
-                    <td class="fw-semibold">₹{{ number_format($quotation->grand_total, 2) }}</td>
+                    <td class="small">{{ $quotation->contact ?: ($quotation->customer?->phone ?? '—') }}</td>
+                    <td class="small">{{ $quotation->type_of_service ?: '—' }}</td>
+                    <td class="small">{{ $quotation->area ?: '—' }}</td>
+                    <td class="small">{{ $quotation->frequency ?: '—' }}</td>
+                    <td class="fw-semibold small">
+                        ₹{{ number_format((float) ($quotation->approximate_value ?? $quotation->grand_total), 2) }}
+                    </td>
+                    <td class="small fw-semibold text-primary">{{ $quotation->approved_value ?: '—' }}</td>
                     <td>
                         <span class="badge
-                            @if($quotation->status==='Approved') bg-success
-                            @elseif($quotation->status==='Rejected') bg-danger
-                            @elseif($quotation->status==='Draft') bg-secondary
-                            @elseif($quotation->status==='Sent') bg-info text-dark
-                            @elseif($quotation->status==='Under Review') bg-warning text-dark
+                            @if($quotation->status === 'Approved') bg-success
+                            @elseif($quotation->status === 'Rejected') bg-danger
+                            @elseif($quotation->status === 'Draft') bg-secondary
+                            @elseif($quotation->status === 'Sent') bg-info text-dark
+                            @elseif($quotation->status === 'Under Review' || $quotation->status === 'Pending') bg-warning text-dark
                             @else bg-secondary @endif">
                             {{ $quotation->status }}
                         </span>
                     </td>
-                    <td class="small">{{ $quotation->salesperson?->name ?? '—' }}</td>
                     <td class="text-end">
                         <div class="d-flex justify-content-end gap-1">
-                            <a href="{{ route('quotations.show',$quotation) }}" class="btn btn-sm btn-outline-success" title="View"><i class="bi bi-eye"></i></a>
-                            <a href="{{ route('quotations.print',$quotation) }}" class="btn btn-sm btn-outline-secondary" title="Print" target="_blank"><i class="bi bi-printer"></i></a>
+                            <a href="{{ route('quotations.show', $quotation) }}" class="btn btn-sm btn-outline-success" title="View"><i class="bi bi-eye"></i></a>
+                            <a href="{{ route('quotations.edit', $quotation) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
+                            <a href="{{ route('quotations.print', $quotation) }}" class="btn btn-sm btn-outline-secondary" title="Print" target="_blank"><i class="bi bi-printer"></i></a>
                             <button class="btn btn-sm btn-outline-danger btn-delete" data-id="{{ $quotation->id }}" data-name="{{ $quotation->quotation_number }}" title="Delete"><i class="bi bi-trash"></i></button>
                         </div>
                     </td>
                 </tr>
                 @empty
-                <tr><td colspan="8" class="text-center py-5"><i class="bi bi-file-text fs-1 text-muted d-block mb-2"></i><span class="text-muted">No quotations yet. <a href="{{ route('quotations.create') }}">Create your first quotation</a>.</span></td></tr>
+                <tr>
+                    <td colspan="11" class="text-center py-5">
+                        <i class="bi bi-file-text fs-1 text-muted d-block mb-2"></i>
+                        <span class="text-muted">No quotations yet. <a href="{{ route('quotations.create') }}">Add your first quotation</a>.</span>
+                    </td>
+                </tr>
                 @endforelse
             </tbody>
         </table>
@@ -93,12 +126,52 @@
     @endif
 </div>
 
+{{-- Import Quotations Modal --}}
+<div class="modal fade" id="importQuotationsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form method="POST" action="{{ route('quotations.import') }}" enctype="multipart/form-data" id="importQuotationsForm">
+                @csrf
+                <div class="modal-header border-bottom">
+                    <h6 class="modal-title fw-bold text-dark">
+                        <i class="bi bi-file-earmark-excel-fill text-success me-2"></i>Import Quotations from Excel / CSV
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="alert alert-info small py-2 mb-3">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Upload a <strong>.csv</strong> file (saved from Excel). Selecting a file will automatically upload and import your quotations.
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Choose Excel / CSV File <span class="text-danger">*</span></label>
+                        <input type="file" name="import_file" id="quotationImportFileInput" accept=".csv,text/csv" class="form-control" required>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center small text-muted">
+                        <span>Need the column format?</span>
+                        <a href="{{ route('quotations.sample_template') }}" class="text-success fw-semibold text-decoration-none">
+                            <i class="bi bi-download me-1"></i>Download Sample Data
+                        </a>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-top">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success btn-sm px-3 fw-semibold" id="importQuotationsSubmitBtn">
+                        <i class="bi bi-upload me-1"></i>Upload & Import
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{-- Delete Modal --}}
 <div class="modal fade" id="deleteModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-sm">
         <div class="modal-content">
             <form id="delete-form" method="POST">@csrf @method('DELETE')
                 <div class="modal-header"><h5 class="modal-title text-danger"><i class="bi bi-trash me-1"></i>Delete Quotation</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-                <div class="modal-body"><p class="small text-muted mb-0">Delete <strong id="del-name"></strong>?</p></div>
+                <div class="modal-body"><p class="text-muted small mb-0">Delete <strong id="delete-name"></strong>?</p></div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-danger btn-sm">Delete</button>
@@ -113,10 +186,21 @@
 <script>
 document.querySelectorAll('.btn-delete').forEach(btn => {
     btn.addEventListener('click', function() {
-        document.getElementById('del-name').textContent = this.dataset.name;
+        document.getElementById('delete-name').textContent = this.dataset.name;
         document.getElementById('delete-form').action = `/quotations/${this.dataset.id}`;
         new bootstrap.Modal(document.getElementById('deleteModal')).show();
     });
+});
+
+document.getElementById('quotationImportFileInput')?.addEventListener('change', function () {
+    if (this.files && this.files.length > 0) {
+        const btn = document.getElementById('importQuotationsSubmitBtn');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Uploading...';
+        }
+        document.getElementById('importQuotationsForm').submit();
+    }
 });
 </script>
 @endpush

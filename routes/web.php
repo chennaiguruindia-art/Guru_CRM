@@ -196,6 +196,11 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
     // Sales Section
     $resourceWithPerms('estimations', EstimationController::class, 'estimations');
 
+    Route::get('/quotations/sample-template', [QuotationController::class, 'downloadSampleTemplate'])
+        ->name('quotations.sample_template')->middleware('permission:quotations.view');
+    Route::post('/quotations/import', [QuotationController::class, 'import'])
+        ->name('quotations.import')->middleware('permission:' . $pickPermission('quotations', 'create'));
+
     $resourceWithPerms('quotations', QuotationController::class, 'quotations');
     Route::patch('/quotations/{quotation}/status', [QuotationController::class, 'updateStatus'])
         ->name('quotations.status')->middleware('permission:' . $pickPermission('quotations', 'edit', 'create'));

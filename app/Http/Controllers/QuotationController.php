@@ -4,27 +4,30 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\QuotationRequest;
 use App\Models\Customer;
-use App\Models\Plant;
 use App\Models\Quotation;
-use App\Models\QuotationItem;
-use App\Models\User;
 use App\Services\AuditLogger;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class QuotationController extends Controller
 {
     public function index(Request $request): View|JsonResponse
     {
-        $query = Quotation::with(['customer', 'salesPerson'])->latest('date');
+        $query = Quotation::with(['customer', 'salesPerson'])->latest('date')->latest('id');
 
         if ($request->filled('search')) {
             $search = $request->input('search');
             $query->where(function ($q) use ($search) {
                 $q->where('quotation_number', 'like', "%{$search}%")
+                  ->orWhere('client_name', 'like', "%{$search}%")
+                  ->orWhere('contact', 'like', "%{$search}%")
+                  ->orWhere('type_of_service', 'like', "%{$search}%")
+                  ->orWhere('area', 'like', "%{$search}%")
                   ->orWhereHas('customer', function ($cq) use ($search) {
                       $cq->where('name', 'like', "%{$search}%");
                   });
@@ -50,12 +53,9 @@ class QuotationController extends Controller
     public function create(Request $request): View
     {
         $customerId = $request->query('customer_id');
+        $customers = Customer::where('status', 'Active')->orderBy('name')->get();
 
-        $customers = Customer::where('status', 'active')->orderBy('name')->get();
-        $plants = Plant::where('status', 'active')->get();
-        $users = User::where('status', 'active')->get();
-
-        return view('quotations.create', compact('customers', 'plants', 'users', 'customerId'));
+        return view('quotations.create', compact('customers', 'customerId'));
     }
 
     public function store(QuotationRequest $request): RedirectResponse|JsonResponse
@@ -63,49 +63,75 @@ class QuotationController extends Controller
         $validated = $request->validated();
 
         $quotation = DB::transaction(function () use ($validated) {
-            $subtotal = 0;
-            $itemsData = [];
+            $customer = ! empty($validated['customer_id'])
+                ? Customer::find($validated['customer_id'])
+                : null;
 
-            foreach ($validated['items'] as $item) {
-                $qty = (float) $item['quantity'];
-                $price = (float) $item['unit_price'];
-                $discount = (float) ($item['discount'] ?? 0);
-                $taxPercent = (float) ($item['tax_percent'] ?? 18);
+            $clientName = $validated['client_name'] ?? $customer?->name;
+            $clientAddress = $validated['client_address'] ?? $customer?->address;
+            $contact = $validated['contact'] ?? $customer?->phone;
 
-                $lineTotal = ($qty * $price) - $discount;
-                $lineTax = ($lineTotal * $taxPercent) / 100;
-                $lineGrand = $lineTotal + $lineTax;
+            $approxValue = isset($validated['approximate_value']) && $validated['approximate_value'] !== ''
+                ? (float) $validated['approximate_value']
+                : 0.0;
 
-                $subtotal += $lineTotal;
-
-                $itemsData[] = [
-                    'item_type' => $item['item_type'],
-                    'item_name' => $item['item_name'],
-                    'description' => $item['description'] ?? null,
-                    'quantity' => $qty,
-                    'unit' => $item['unit'],
-                    'unit_price' => $price,
-                    'discount' => $discount,
-                    'tax_percent' => $taxPercent,
-                    'total_amount' => $lineGrand,
-                ];
-            }
-
-            // Global discount calculation
+            $items = $validated['items'] ?? [];
+            $subtotal = $approxValue;
+            $grandTotal = $approxValue;
             $discountType = $validated['discount_type'] ?? 'fixed';
             $discountValue = (float) ($validated['discount_value'] ?? 0);
-            $discountAmount = $discountType === 'percentage'
-                ? ($subtotal * $discountValue) / 100
-                : $discountValue;
+            $discountAmount = 0.0;
+            $taxPercent = (float) ($validated['tax_percent'] ?? 0);
+            $taxAmount = 0.0;
+            $itemsData = [];
 
-            $taxPercent = (float) ($validated['tax_percent'] ?? 18);
-            $taxableAmount = max(0, $subtotal - $discountAmount);
-            $taxAmount = ($taxableAmount * $taxPercent) / 100;
-            $grandTotal = $taxableAmount + $taxAmount;
+            if (! empty($items)) {
+                $subtotal = 0.0;
+                foreach ($items as $item) {
+                    $qty = (float) $item['quantity'];
+                    $price = (float) $item['unit_price'];
+                    $discount = (float) ($item['discount'] ?? 0);
+                    $itemTaxPct = (float) ($item['tax_percent'] ?? 18);
+
+                    $lineTotal = ($qty * $price) - $discount;
+                    $lineTax = ($lineTotal * $itemTaxPct) / 100;
+                    $lineGrand = $lineTotal + $lineTax;
+                    $subtotal += $lineTotal;
+
+                    $itemsData[] = [
+                        'item_type' => $item['item_type'],
+                        'item_name' => $item['item_name'],
+                        'description' => $item['description'] ?? null,
+                        'quantity' => $qty,
+                        'unit' => $item['unit'],
+                        'unit_price' => $price,
+                        'discount' => $discount,
+                        'tax_percent' => $itemTaxPct,
+                        'total_amount' => $lineGrand,
+                    ];
+                }
+
+                $discountAmount = $discountType === 'percentage'
+                    ? ($subtotal * $discountValue) / 100
+                    : $discountValue;
+                $taxableAmount = max(0, $subtotal - $discountAmount);
+                $taxAmount = ($taxableAmount * $taxPercent) / 100;
+                $grandTotal = $taxableAmount + $taxAmount;
+            }
 
             $quotation = Quotation::create([
                 'quotation_number' => Quotation::generateNumber(),
-                'customer_id' => $validated['customer_id'],
+                'customer_id' => $customer?->id,
+                'client_name' => $clientName,
+                'client_address' => $clientAddress,
+                'contact' => $contact,
+                'type_of_service' => $validated['type_of_service'] ?? null,
+                'area' => $validated['area'] ?? null,
+                'frequency' => $validated['frequency'] ?? null,
+                'approximate_value' => $approxValue,
+                'approved_value' => $validated['approved_value'] ?? null,
+                'remarks' => $validated['remarks'] ?? null,
+                'branch_id' => auth()->user()?->branchId(),
                 'date' => $validated['date'],
                 'valid_until' => $validated['valid_until'] ?? null,
                 'sales_person_id' => $validated['sales_person_id'] ?? auth()->id(),
@@ -117,7 +143,7 @@ class QuotationController extends Controller
                 'tax_amount' => $taxAmount,
                 'grand_total' => $grandTotal,
                 'terms_conditions' => $validated['terms_conditions'] ?? null,
-                'notes' => $validated['notes'] ?? null,
+                'notes' => $validated['remarks'] ?? ($validated['notes'] ?? null),
                 'status' => $validated['status'],
             ]);
 
@@ -133,18 +159,68 @@ class QuotationController extends Controller
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'message' => 'Quotation generated successfully',
+                'message' => 'Quotation created successfully',
                 'data' => $quotation->load('items'),
             ], 201);
         }
 
-        return redirect()->route('quotations.show', $quotation)->with('success', 'Quotation generated successfully!');
+        return redirect()->route('quotations.show', $quotation)->with('success', 'Quotation created successfully!');
     }
 
     public function show(Quotation $quotation): View
     {
         $quotation->load(['customer', 'salesPerson', 'items']);
         return view('quotations.show', compact('quotation'));
+    }
+
+    public function edit(Quotation $quotation): View
+    {
+        $customers = Customer::where('status', 'Active')->orderBy('name')->get();
+        return view('quotations.edit', compact('quotation', 'customers'));
+    }
+
+    public function update(QuotationRequest $request, Quotation $quotation): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validated();
+        $old = $quotation->toArray();
+
+        $customer = ! empty($validated['customer_id'])
+            ? Customer::find($validated['customer_id'])
+            : null;
+
+        $approxValue = isset($validated['approximate_value']) && $validated['approximate_value'] !== ''
+            ? (float) $validated['approximate_value']
+            : 0.0;
+
+        $quotation->update([
+            'customer_id' => $customer?->id,
+            'date' => $validated['date'],
+            'client_name' => $validated['client_name'] ?? $customer?->name,
+            'client_address' => $validated['client_address'] ?? $customer?->address,
+            'contact' => $validated['contact'] ?? $customer?->phone,
+            'type_of_service' => $validated['type_of_service'] ?? null,
+            'area' => $validated['area'] ?? null,
+            'frequency' => $validated['frequency'] ?? null,
+            'approximate_value' => $approxValue,
+            'approved_value' => $validated['approved_value'] ?? null,
+            'remarks' => $validated['remarks'] ?? null,
+            'notes' => $validated['remarks'] ?? ($validated['notes'] ?? null),
+            'subtotal' => $approxValue,
+            'grand_total' => $approxValue,
+            'status' => $validated['status'],
+        ]);
+
+        AuditLogger::log('update', 'quotations', $quotation->id, $old, $quotation->fresh()->toArray());
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Quotation updated successfully',
+                'data' => $quotation,
+            ]);
+        }
+
+        return redirect()->route('quotations.show', $quotation)->with('success', 'Quotation updated successfully!');
     }
 
     public function print(Quotation $quotation): View
@@ -156,7 +232,7 @@ class QuotationController extends Controller
     public function updateStatus(Request $request, Quotation $quotation): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
-            'status' => ['required', 'in:Draft,Sent,Under Review,Approved,Rejected,Expired'],
+            'status' => ['required', 'in:Draft,Pending,Sent,Under Review,Approved,Rejected,Expired'],
         ]);
 
         $quotation->update(['status' => $validated['status']]);
@@ -189,5 +265,182 @@ class QuotationController extends Controller
         }
 
         return redirect()->route('quotations.index')->with('success', 'Quotation removed successfully.');
+    }
+
+    /**
+     * Download a sample CSV template for bulk importing quotations.
+     */
+    public function downloadSampleTemplate(): StreamedResponse
+    {
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="sample_quotations_template.csv"',
+            'Pragma' => 'no-cache',
+            'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
+            'Expires' => '0',
+        ];
+
+        return response()->stream(function () {
+            $handle = fopen('php://output', 'w');
+            fputs($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, [
+                'Date (YYYY-MM-DD)',
+                'Client Name',
+                'Client Address',
+                'Contact',
+                'Type of Service',
+                'Area',
+                'Frequency',
+                'Approximate Value',
+                'Approved Value',
+                'Status',
+                'Remarks',
+            ]);
+
+            fputcsv($handle, [
+                now('Asia/Kolkata')->format('Y-m-d'),
+                'Infosys Tech Park',
+                'Plot 44, Sholinganallur OMR, Chennai',
+                '9840112233',
+                'Indoor Plants & Landscaping AMC',
+                '15000 Sq.ft',
+                'Monthly',
+                '45000',
+                '42000 Agreed',
+                'Approved',
+                'Approved by Facility Manager',
+            ]);
+
+            fputcsv($handle, [
+                now('Asia/Kolkata')->format('Y-m-d'),
+                'Brigade Gateway Residences',
+                'Dr Rajkumar Road, Malleshwaram, Bangalore',
+                '9880556677',
+                'Terrace Garden Maintenance',
+                '8500 Sq.ft',
+                'Weekly',
+                '28000',
+                'Pending Approval',
+                'Sent',
+                'Proposal shared over email',
+            ]);
+
+            fclose($handle);
+        }, 200, $headers);
+    }
+
+    /**
+     * Bulk import quotations from an uploaded CSV / Excel-saved CSV file.
+     */
+    public function import(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'import_file' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
+        ]);
+
+        $filePath = $request->file('import_file')->getRealPath();
+        $handle = fopen($filePath, 'r');
+        if (! $handle) {
+            return back()->with('error', 'Unable to open uploaded CSV file.');
+        }
+
+        $bom = fread($handle, 3);
+        if ($bom !== "\xEF\xBB\xBF") {
+            rewind($handle);
+        }
+
+        $rawHeader = fgetcsv($handle);
+        if (! $rawHeader) {
+            fclose($handle);
+            return back()->with('error', 'Uploaded CSV file is empty.');
+        }
+
+        $headerMap = [];
+        foreach ($rawHeader as $idx => $colName) {
+            $normalized = strtolower(trim(preg_replace('/[^a-zA-Z0-9]/', '', (string) $colName)));
+            $headerMap[$normalized] = $idx;
+        }
+
+        $getVal = function (array $row, array $keys, int $fallbackIdx) use ($headerMap): string {
+            foreach ($keys as $k) {
+                if (isset($headerMap[$k]) && isset($row[$headerMap[$k]])) {
+                    return trim((string) $row[$headerMap[$k]]);
+                }
+            }
+            return isset($row[$fallbackIdx]) ? trim((string) $row[$fallbackIdx]) : '';
+        };
+
+        $allowedStatuses = ['Draft', 'Pending', 'Sent', 'Under Review', 'Approved', 'Rejected', 'Expired'];
+        $imported = 0;
+        $skipped = 0;
+        $userId = auth()->id();
+        $branchId = auth()->user()?->branchId();
+
+        while (($row = fgetcsv($handle)) !== false) {
+            if (empty(array_filter($row, fn ($v) => trim((string) $v) !== ''))) {
+                continue;
+            }
+
+            $clientName = $getVal($row, ['clientname', 'client', 'name'], 1);
+            if ($clientName === '') {
+                $skipped++;
+                continue;
+            }
+
+            $rawDate = $getVal($row, ['date', 'dateyyyymmdd', 'quotationdate'], 0);
+            try {
+                $parsedDate = $rawDate !== '' ? Carbon::parse(str_replace('/', '-', $rawDate))->toDateString() : now('Asia/Kolkata')->toDateString();
+            } catch (\Throwable $e) {
+                $parsedDate = now('Asia/Kolkata')->toDateString();
+            }
+
+            $rawApprox = preg_replace('/[^0-9.]/', '', $getVal($row, ['approximatevalue', 'approxvalue', 'amount'], 7));
+            $approxValue = $rawApprox !== '' ? (float) $rawApprox : 0.0;
+
+            $rawStatus = $getVal($row, ['status'], 9);
+            $status = in_array($rawStatus, $allowedStatuses, true) ? $rawStatus : 'Draft';
+
+            $remarks = $getVal($row, ['remarks', 'notes'], 10) ?: null;
+
+            $matchedCustomer = Customer::where('name', $clientName)->first();
+
+            Quotation::create([
+                'quotation_number' => Quotation::generateNumber(),
+                'customer_id' => $matchedCustomer?->id,
+                'date' => $parsedDate,
+                'client_name' => $clientName,
+                'client_address' => $getVal($row, ['clientaddress', 'address'], 2) ?: null,
+                'contact' => $getVal($row, ['contact', 'phone', 'mobile'], 3) ?: null,
+                'type_of_service' => $getVal($row, ['typeofservice', 'service', 'servicetype'], 4) ?: null,
+                'area' => $getVal($row, ['area'], 5) ?: null,
+                'frequency' => $getVal($row, ['frequency'], 6) ?: null,
+                'approximate_value' => $approxValue,
+                'approved_value' => $getVal($row, ['approvedvalue', 'approvevalue'], 8) ?: null,
+                'status' => $status,
+                'remarks' => $remarks,
+                'notes' => $remarks,
+                'subtotal' => $approxValue,
+                'grand_total' => $approxValue,
+                'sales_person_id' => $userId,
+                'branch_id' => $branchId,
+            ]);
+
+            $imported++;
+        }
+
+        fclose($handle);
+
+        AuditLogger::log('import', 'quotations', 0, null, [
+            'imported' => $imported,
+            'skipped' => $skipped,
+        ]);
+
+        $msg = "{$imported} quotation(s) imported successfully!";
+        if ($skipped > 0) {
+            $msg .= " ({$skipped} row(s) skipped due to missing Client Name.)";
+        }
+
+        return back()->with($imported > 0 ? 'success' : 'error', $msg);
     }
 }

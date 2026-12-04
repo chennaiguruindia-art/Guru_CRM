@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title','Quotation — '.$quotation->quotation_number)
+@section('title', 'Quotation — ' . $quotation->quotation_number)
 
 @section('content')
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
@@ -11,12 +11,13 @@
         </ol></nav>
     </div>
     <div class="d-flex gap-2 flex-wrap">
-        <a href="{{ route('quotations.print',$quotation) }}" class="btn btn-outline-secondary btn-sm" target="_blank"><i class="bi bi-printer me-1"></i>Print / PDF</a>
-        <form method="POST" action="{{ route('quotations.status',$quotation) }}" class="d-inline">
+        <a href="{{ route('quotations.edit', $quotation) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
+        <a href="{{ route('quotations.print', $quotation) }}" class="btn btn-outline-secondary btn-sm" target="_blank"><i class="bi bi-printer me-1"></i>Print / PDF</a>
+        <form method="POST" action="{{ route('quotations.status', $quotation) }}" class="d-inline">
             @csrf @method('PATCH')
             <select name="status" class="form-select form-select-sm d-inline w-auto" onchange="this.form.submit()" title="Update Status">
-                @foreach(['Draft','Sent','Under Review','Approved','Rejected','Expired'] as $s)
-                    <option value="{{ $s }}" @selected($quotation->status===$s)>{{ $s }}</option>
+                @foreach(['Draft', 'Pending', 'Sent', 'Under Review', 'Approved', 'Rejected', 'Expired'] as $s)
+                    <option value="{{ $s }}" @selected($quotation->status === $s)>{{ $s }}</option>
                 @endforeach
             </select>
         </form>
@@ -24,120 +25,83 @@
     </div>
 </div>
 
-{{-- Quotation preview --}}
 <div class="card border-0 shadow-sm">
-    <div class="card-body p-5">
-        {{-- Header --}}
-        <div class="row mb-4">
-            <div class="col-7">
-                <div class="text-success fw-bold fs-4">🌿 Horticulture CRM</div>
-                <div class="text-muted small">Your Green Partner</div>
+    <div class="card-body p-4 p-md-5">
+        <div class="row mb-4 border-bottom pb-3 align-items-center">
+            <div class="col-md-7">
+                <img src="{{ asset('logo/guru.png') }}" alt="Guru Living Assets" style="height: 44px; width: auto;" class="mb-2">
+                <div class="text-muted small">Guru Integrated Services India Pvt Ltd</div>
             </div>
-            <div class="col-5 text-end">
-                <h3 class="fw-bold text-dark mb-1">QUOTATION</h3>
+            <div class="col-md-5 text-md-end">
+                <h4 class="fw-bold text-dark mb-1">QUOTATION</h4>
                 <div class="text-success fw-semibold">{{ $quotation->quotation_number }}</div>
                 <div class="small text-muted">Date: {{ $quotation->date?->format('d M Y') }}</div>
-                @if($quotation->valid_until)
-                <div class="small text-muted">Valid Until: {{ $quotation->valid_until->format('d M Y') }}</div>
-                @endif
                 <span class="badge mt-1
-                    @if($quotation->status==='Approved') bg-success
-                    @elseif($quotation->status==='Rejected') bg-danger
-                    @elseif($quotation->status==='Draft') bg-secondary
-                    @elseif($quotation->status==='Sent') bg-info text-dark
+                    @if($quotation->status === 'Approved') bg-success
+                    @elseif($quotation->status === 'Rejected') bg-danger
+                    @elseif($quotation->status === 'Draft') bg-secondary
+                    @elseif($quotation->status === 'Sent') bg-info text-dark
                     @else bg-warning text-dark @endif">
                     {{ $quotation->status }}
                 </span>
             </div>
         </div>
 
-        {{-- Bill To --}}
         <div class="row g-3 mb-4">
-            <div class="col-12 col-md-6">
-                <div class="bg-light rounded p-3 h-100">
-                    <div class="small text-muted mb-1">BILL TO</div>
-                    <div class="fw-bold">{{ $quotation->customer?->name }}</div>
-                    @if($quotation->customer?->company_name)<div class="small">{{ $quotation->customer->company_name }}</div>@endif
-                    @if($quotation->customer?->address)<div class="small text-muted">{{ $quotation->customer->address }}</div>@endif
-                    <div class="small text-muted">{{ $quotation->customer?->phone }}</div>
-                    @if($quotation->customer?->gst_number)<div class="small">GST: {{ $quotation->customer->gst_number }}</div>@endif
+            <div class="col-md-6">
+                <div class="p-3 bg-light rounded border h-100">
+                    <div class="small text-muted text-uppercase fw-bold mb-2">Client Details</div>
+                    <div class="mb-1"><span class="text-muted small">Client Name:</span> <strong class="text-dark">{{ $quotation->client_name ?: ($quotation->customer?->name ?? '—') }}</strong></div>
+                    <div class="mb-1"><span class="text-muted small">Contact:</span> <span class="text-dark">{{ $quotation->contact ?: ($quotation->customer?->phone ?? '—') }}</span></div>
+                    <div><span class="text-muted small">Client Address:</span> <span class="text-dark">{{ $quotation->client_address ?: ($quotation->customer?->address ?? '—') }}</span></div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="p-3 bg-light rounded border h-100">
+                    <div class="small text-muted text-uppercase fw-bold mb-2">Service & Valuation</div>
+                    <div class="mb-1"><span class="text-muted small">Type of Service:</span> <strong class="text-dark">{{ $quotation->type_of_service ?: '—' }}</strong></div>
+                    <div class="mb-1"><span class="text-muted small">Area:</span> <span class="text-dark">{{ $quotation->area ?: '—' }}</span> &bull; <span class="text-muted small">Frequency:</span> <span class="text-dark">{{ $quotation->frequency ?: '—' }}</span></div>
+                    <div class="mb-1"><span class="text-muted small">Approximate Value:</span> <strong class="text-success">₹{{ number_format((float) ($quotation->approximate_value ?? $quotation->grand_total), 2) }}</strong></div>
+                    <div><span class="text-muted small">Approved Value:</span> <strong class="text-primary">{{ $quotation->approved_value ?: '—' }}</strong></div>
                 </div>
             </div>
         </div>
 
-        {{-- Items --}}
-        <div class="table-responsive mb-4">
-            <table class="table table-bordered">
-                <thead class="table-dark">
-                    <tr>
-                        <th>#</th>
-                        <th>Description</th>
-                        <th>Category</th>
-                        <th class="text-end">Qty</th>
-                        <th>Unit</th>
-                        <th class="text-end">Rate</th>
-                        <th class="text-end">Disc %</th>
-                        <th class="text-end">Tax %</th>
-                        <th class="text-end">Amount</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($quotation->items as $i => $item)
-                    <tr>
-                        <td>{{ $i + 1 }}</td>
-                        <td>{{ $item->description }}</td>
-                        <td><span class="badge bg-light text-dark border">{{ $item->category }}</span></td>
-                        <td class="text-end">{{ $item->quantity }}</td>
-                        <td>{{ $item->unit }}</td>
-                        <td class="text-end">₹{{ number_format($item->unit_price, 2) }}</td>
-                        <td class="text-end">{{ $item->discount_percent ?? 0 }}%</td>
-                        <td class="text-end">{{ $item->tax_percent ?? 0 }}%</td>
-                        <td class="text-end fw-semibold">₹{{ number_format($item->amount, 2) }}</td>
-                    </tr>
-                    @empty
-                    <tr><td colspan="9" class="text-center text-muted">No items</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+        @if($quotation->remarks || $quotation->notes)
+            <div class="p-3 bg-light rounded border mb-4">
+                <div class="small text-muted text-uppercase fw-bold mb-1">Remarks</div>
+                <div class="small text-dark">{{ $quotation->remarks ?: $quotation->notes }}</div>
+            </div>
+        @endif
 
-        {{-- Totals --}}
-        <div class="row justify-content-end">
-            <div class="col-md-5">
-                <table class="table table-sm table-borderless">
-                    <tr><td class="text-muted">Subtotal</td><td class="text-end fw-semibold">₹{{ number_format($quotation->subtotal, 2) }}</td></tr>
-                    @if($quotation->discount_amount > 0)
-                    <tr><td class="text-muted">Discount</td><td class="text-end text-danger">- ₹{{ number_format($quotation->discount_amount, 2) }}</td></tr>
-                    @endif
-                    @if($quotation->tax_amount > 0)
-                    <tr><td class="text-muted">GST ({{ $quotation->tax_percent ?? '' }}%)</td><td class="text-end">₹{{ number_format($quotation->tax_amount, 2) }}</td></tr>
-                    @endif
-                    <tr class="border-top"><td class="fw-bold fs-5">Grand Total</td><td class="text-end fw-bold text-success fs-5">₹{{ number_format($quotation->grand_total, 2) }}</td></tr>
+        @if($quotation->items && $quotation->items->isNotEmpty())
+            <div class="table-responsive">
+                <table class="table table-bordered table-sm">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Type</th>
+                            <th>Item</th>
+                            <th class="text-end">Qty</th>
+                            <th class="text-end">Unit Price</th>
+                            <th class="text-end">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($quotation->items as $i => $item)
+                        <tr>
+                            <td>{{ $i + 1 }}</td>
+                            <td>{{ $item->item_type }}</td>
+                            <td>{{ $item->item_name }}</td>
+                            <td class="text-end">{{ $item->quantity }} {{ $item->unit }}</td>
+                            <td class="text-end">₹{{ number_format($item->unit_price, 2) }}</td>
+                            <td class="text-end fw-semibold">₹{{ number_format($item->total_amount, 2) }}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
                 </table>
             </div>
-        </div>
-
-        {{-- Terms --}}
-        @if($quotation->terms)
-        <div class="mt-4 border-top pt-4">
-            <div class="fw-semibold small mb-2">Terms & Conditions</div>
-            <div class="text-muted small">{!! nl2br(e($quotation->terms)) !!}</div>
-        </div>
         @endif
-        @if($quotation->notes)
-        <div class="mt-3">
-            <div class="fw-semibold small mb-1">Notes</div>
-            <div class="text-muted small">{{ $quotation->notes }}</div>
-        </div>
-        @endif
-
-        {{-- Footer --}}
-        <div class="mt-5 pt-4 border-top d-flex justify-content-between">
-            <div class="small text-muted">Prepared by: {{ $quotation->salesperson?->name ?? auth()->user()->name }}</div>
-            <div class="text-end">
-                <div class="border-top mt-5 pt-1 small text-muted">Authorized Signature</div>
-            </div>
-        </div>
     </div>
 </div>
 @endsection

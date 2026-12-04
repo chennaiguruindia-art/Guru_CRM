@@ -37,7 +37,7 @@
                     <div class="card-body p-4">
                         <div class="row g-3">
                             <div class="col-sm-6"><label class="text-muted small d-block">Client ID</label><span class="fw-semibold text-success">{{ $customer->customer_code }}</span></div>
-                            <div class="col-sm-6"><label class="text-muted small d-block">Type</label><span class="badge bg-soft-info text-info border">{{ $customer->type }}</span></div>
+                            <div class="col-sm-6"><label class="text-muted small d-block">Type</label><span class="badge bg-soft-info text-info border">{{ $customer->customer_type ?: '—' }}</span></div>
                             <div class="col-sm-6"><label class="text-muted small d-block">Phone</label><a href="tel:{{ $customer->phone }}" class="fw-semibold text-decoration-none">{{ $customer->phone }}</a></div>
                             <div class="col-sm-6"><label class="text-muted small d-block">Email</label>{{ $customer->email ?: '—' }}</div>
                             <div class="col-sm-6"><label class="text-muted small d-block">WhatsApp</label>

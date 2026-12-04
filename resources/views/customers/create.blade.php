@@ -94,9 +94,9 @@
                 <div class="card-body p-4">
                     <div class="mb-3">
                         <label class="form-label small fw-semibold text-secondary">Client Type <span class="text-danger">*</span></label>
-                        <select name="type" class="form-select" required>
+                        <select name="customer_type" class="form-select" required>
                             @foreach(['Individual','IT Company','Apartment','Villa','School','Hospital','Hotel','Factory','Corporate','Government','Other'] as $t)
-                                <option value="{{ $t }}" @selected(old('type')===$t)>{{ $t }}</option>
+                                <option value="{{ $t }}" @selected(old('customer_type')===$t)>{{ $t }}</option>
                             @endforeach
                         </select>
                     </div>

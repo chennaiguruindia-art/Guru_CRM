@@ -27,10 +27,10 @@
                     <input type="text" name="search" class="form-control form-control-sm" placeholder="Search name, phone, email, company…" value="{{ request('search') }}">
                 </div>
                 <div class="col-6 col-md-2">
-                    <select name="type" class="form-select form-select-sm">
+                    <select name="customer_type" class="form-select form-select-sm">
                         <option value="">All Types</option>
                         @foreach(['Individual','IT Company','Apartment','Villa','School','Hospital','Hotel','Factory','Corporate','Government','Other'] as $t)
-                            <option value="{{ $t }}" @selected(request('type')===$t)>{{ $t }}</option>
+                            <option value="{{ $t }}" @selected(request('customer_type')===$t)>{{ $t }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -74,7 +74,7 @@
                         <div class="fw-semibold">{{ $customer->name }}</div>
                         @if($customer->company_name)<div class="text-muted small">{{ $customer->company_name }}</div>@endif
                     </td>
-                    <td><span class="badge bg-soft-info text-info border">{{ $customer->type }}</span></td>
+                    <td><span class="badge bg-soft-info text-info border">{{ $customer->customer_type ?: '—' }}</span></td>
                     <td class="small">{{ $customer->phone }}</td>
                     <td class="small">{{ $customer->email ?: '—' }}</td>
                     <td class="small">{{ $customer->city ?: '—' }}</td>

@@ -21,7 +21,7 @@
                 <div class="col-6 col-md-2">
                     <select name="type" class="form-select form-select-sm">
                         <option value="">All Types</option>
-                        @foreach(['Individual','Company','Apartment','Villa','School','Hospital','Hotel','Factory','Corporate','Government','Other'] as $t)
+                        @foreach(['Individual','IT Company','Apartment','Villa','School','Hospital','Hotel','Factory','Corporate','Government','Other'] as $t)
                             <option value="{{ $t }}" @selected(request('type')===$t)>{{ $t }}</option>
                         @endforeach
                     </select>

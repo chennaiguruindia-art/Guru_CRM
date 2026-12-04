@@ -87,25 +87,16 @@
                     <div class="mb-3">
                         <label class="form-label small fw-semibold text-secondary">Client Type</label>
                         <select name="type" class="form-select">
-                            @foreach(['Individual','Company','Apartment','Villa','School','Hospital','Hotel','Factory','Corporate','Government','Other'] as $t)
+                            @foreach(['Individual','IT Company','Apartment','Villa','School','Hospital','Hotel','Factory','Corporate','Government','Other'] as $t)
                                 <option value="{{ $t }}" @selected(old('type',$customer->type)===$t)>{{ $t }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="mb-3">
+                    <div class="mb-0">
                         <label class="form-label small fw-semibold text-secondary">Status</label>
                         <select name="status" class="form-select">
                             @foreach(['Active','Inactive','Prospect','Blacklisted'] as $s)
                                 <option value="{{ $s }}" @selected(old('status',$customer->status)===$s)>{{ $s }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="mb-0">
-                        <label class="form-label small fw-semibold text-secondary">Assigned Employee</label>
-                        <select name="assigned_to_id" class="form-select">
-                            <option value="">— Unassigned —</option>
-                            @foreach($users as $user)
-                                <option value="{{ $user->id }}" @selected(old('assigned_to_id',$customer->assigned_to_id)==$user->id)>{{ $user->name }}</option>
                             @endforeach
                         </select>
                     </div>

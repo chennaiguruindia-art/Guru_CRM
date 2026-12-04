@@ -381,8 +381,6 @@ class PortalController extends Controller
 
             if (! $hasStoredDocument && $document['required']) {
                 $rules[] = 'required';
-            } elseif ($input === 'experience_letter' && ! $hasStoredDocument) {
-                $rules[] = 'required_if:has_previous_experience,1';
             }
 
             $documentRules[$input] = $rules;

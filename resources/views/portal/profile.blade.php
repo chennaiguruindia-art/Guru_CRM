@@ -251,13 +251,12 @@
                                         <span class="text-danger">*</span>
                                     @endif
                                     @if($input === 'experience_letter')
-                                        <span class="text-muted">(if experienced)</span>
+                                        <span class="text-muted">(optional)</span>
                                     @endif
                                 </label>
                                 <input type="file" name="{{ $input }}" accept="application/pdf,.pdf"
                                        class="form-control @error($input) is-invalid @enderror"
-                                       @if($required && ! $employee?->{$column}) required @endif
-                                       @if($input === 'experience_letter' && ! $employee?->{$column}) data-required-if-experienced="true" @endif>
+                                       @if($required && ! $employee?->{$column}) required @endif>
                                 @error($input) <div class="invalid-feedback">{{ $message }}</div> @enderror
                                 @if($employee?->{$column})
                                     <a class="small d-inline-block mt-1" href="{{ route('portal.profile.documents.download', $type) }}">
@@ -278,19 +277,4 @@
         </div>
     </div>
 </div>
-@push('scripts')
-<script>
-    const experienceCheckbox = document.getElementById('has_previous_experience');
-    const experienceLetterInput = document.querySelector('[data-required-if-experienced]');
-
-    if (experienceCheckbox && experienceLetterInput) {
-        const updateExperienceRequirement = () => {
-            experienceLetterInput.required = experienceCheckbox.checked;
-        };
-
-        experienceCheckbox.addEventListener('change', updateExperienceRequirement);
-        updateExperienceRequirement();
-    }
-</script>
-@endpush
 @endsection

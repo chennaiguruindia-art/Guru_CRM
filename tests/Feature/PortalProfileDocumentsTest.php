@@ -39,7 +39,7 @@ class PortalProfileDocumentsTest extends TestCase
                 'degree_certificate' => $this->pdf('degree.pdf'),
                 'marksheet' => $this->pdf('marksheet.pdf'),
             ])
-            ->assertSessionHasErrors('experience_letter');
+            ->assertSessionHasNoErrors();
     }
 
     public function test_employee_documents_are_stored_privately_and_only_the_owner_can_download_them(): void

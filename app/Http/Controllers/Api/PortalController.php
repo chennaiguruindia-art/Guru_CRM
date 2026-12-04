@@ -10,6 +10,10 @@ use App\Services\AuditLogger;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 class PortalController extends BaseApiController
 {
@@ -304,11 +308,13 @@ class PortalController extends BaseApiController
         return $this->successResponse([
             'user' => $user,
             'employee' => $employee->load('branch'),
+            'documents' => $this->documentStatusMap($employee),
         ], 'Employee profile retrieved successfully');
     }
 
     /**
-     * Update employee editable personal details.
+     * Update employee editable personal details and optional KYC/profile PDFs.
+     * Experience letter is optional regardless of has_previous_experience.
      */
     public function updateProfile(Request $request): JsonResponse
     {
@@ -331,9 +337,80 @@ class PortalController extends BaseApiController
             'emergency_contact_relation' => ['nullable', 'string', 'max:50'],
             'marital_status' => ['nullable', 'string', 'in:Single,Married,Other'],
             'spouse_name' => ['nullable', 'string', 'max:100'],
+            'bank_name' => ['nullable', 'string', 'max:100'],
+            'bank_account_number' => ['nullable', 'string', 'max:50'],
+            'bank_ifsc' => ['nullable', 'string', 'max:20'],
+            'pan_number' => ['nullable', 'string', 'max:20'],
+            'uan_number' => ['nullable', 'string', 'max:30'],
+            'has_previous_experience' => ['sometimes', 'boolean'],
         ]);
 
+        $documentFields = [
+            'aadhaar_document' => 'aadhaar_document_path',
+            'bank_account_document' => 'bank_account_document_path',
+            'experience_letter' => 'experience_letter_path', // Optional
+            'degree_certificate' => 'degree_certificate_path',
+            'marksheet' => 'marksheet_path',
+            'relieving_letter' => 'relieving_letter_path',
+            'previous_payslip_1' => 'previous_payslip_1_path',
+            'previous_payslip_2' => 'previous_payslip_2_path',
+            'previous_payslip_3' => 'previous_payslip_3_path',
+        ];
+
+        $documentRules = [];
+        foreach (array_keys($documentFields) as $input) {
+            $documentRules[$input] = ['nullable', 'file', 'mimes:pdf', 'max:5120'];
+        }
+        $request->validate($documentRules);
+
+        $previousPaths = [];
+        foreach ($documentFields as $input => $column) {
+            if (! $request->hasFile($input)) {
+                continue;
+            }
+
+            $file = $request->file($input);
+            $path = null;
+
+            try {
+                $path = $file->store('employee-documents/' . $employee->id, 'local');
+            } catch (\Throwable $e) {
+                $path = null;
+            }
+
+            if (! is_string($path) || $path === '') {
+                $viewsDir = storage_path('framework/views');
+                if (is_dir($viewsDir) && is_writable($viewsDir)) {
+                    $flatName = 'empdoc_' . $employee->id . '_' . $input . '_' . uniqid() . '.pdf';
+                    if (@file_put_contents($viewsDir . DIRECTORY_SEPARATOR . $flatName, file_get_contents($file->getRealPath())) !== false) {
+                        $path = 'fw-doc/' . $flatName;
+                    }
+                }
+            }
+
+            if (! is_string($path) || $path === '') {
+                throw new RuntimeException('Unable to store an employee profile document.');
+            }
+
+            $previousPaths[] = $employee->{$column};
+            $validated[$column] = $path;
+        }
+
         $employee->update($validated);
+
+        foreach (array_filter($previousPaths) as $previousPath) {
+            if (str_starts_with($previousPath, 'fw-doc/')) {
+                $full = storage_path('framework/views/' . substr($previousPath, strlen('fw-doc/')));
+                if (file_exists($full)) {
+                    @unlink($full);
+                }
+            } elseif (! Storage::disk('local')->delete($previousPath)) {
+                Log::warning('Unable to remove a replaced employee profile document.', [
+                    'employee_id' => $employee->id,
+                    'path' => $previousPath,
+                ]);
+            }
+        }
 
         if (! empty($validated['phone']) && $user->phone !== $validated['phone']) {
             $user->phone = $validated['phone'];
@@ -348,10 +425,84 @@ class PortalController extends BaseApiController
             'updated_by' => $user->name,
         ]);
 
+        $freshEmployee = $employee->fresh()->load('branch');
+
         return $this->successResponse([
             'user' => $user->fresh(),
-            'employee' => $employee->fresh()->load('branch'),
+            'employee' => $freshEmployee,
+            'documents' => $this->documentStatusMap($freshEmployee),
         ], 'Personal profile updated successfully');
+    }
+
+    /**
+     * Download a private document belonging to the authenticated employee.
+     */
+    public function downloadProfileDocument(Request $request, string $type): Response
+    {
+        $documentColumns = $this->profileDocumentColumns();
+        abort_unless(isset($documentColumns[$type]), 404);
+
+        $user = $request->user();
+        $employee = $user->employee ?? Employee::where('user_id', $user->id)->first();
+        abort_unless($employee, 404);
+
+        $path = $employee->{$documentColumns[$type]};
+        abort_unless(filled($path), 404);
+
+        if (str_starts_with($path, 'fw-doc/')) {
+            $full = storage_path('framework/views/' . substr($path, strlen('fw-doc/')));
+            abort_unless(file_exists($full), 404);
+            $contents = file_get_contents($full);
+        } else {
+            abort_unless(Storage::disk('local')->exists($path), 404);
+            $contents = Storage::disk('local')->get($path);
+        }
+        abort_unless(\is_string($contents), 404);
+
+        return response($contents, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . $type . '.pdf"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function profileDocumentColumns(): array
+    {
+        return [
+            'aadhaar' => 'aadhaar_document_path',
+            'bank-account' => 'bank_account_document_path',
+            'experience-letter' => 'experience_letter_path',
+            'degree-certificate' => 'degree_certificate_path',
+            'marksheet' => 'marksheet_path',
+            'relieving-letter' => 'relieving_letter_path',
+            'payslip-1' => 'previous_payslip_1_path',
+            'payslip-2' => 'previous_payslip_2_path',
+            'payslip-3' => 'previous_payslip_3_path',
+        ];
+    }
+
+    /**
+     * @return array<string, array{uploaded: bool, required: bool, download_url: string|null}>
+     */
+    private function documentStatusMap(Employee $employee): array
+    {
+        $requiredTypes = ['aadhaar', 'bank-account', 'degree-certificate', 'marksheet'];
+        $map = [];
+
+        foreach ($this->profileDocumentColumns() as $type => $column) {
+            $uploaded = filled($employee->{$column});
+            $map[$type] = [
+                'uploaded' => $uploaded,
+                'required' => in_array($type, $requiredTypes, true),
+                'download_url' => $uploaded ? route('api.portal.profile.documents.download', $type) : null,
+            ];
+        }
+
+        return $map;
     }
 
     /**

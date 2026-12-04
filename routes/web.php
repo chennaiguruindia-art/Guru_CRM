@@ -186,6 +186,11 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
     Route::get('/existing-client-visits', [LeadController::class, 'clientVisits'])
         ->name('client_visits.index')->middleware('permission:leads.existing_client');
 
+    Route::get('/customers/sample-template', [CustomerController::class, 'downloadSampleTemplate'])
+        ->name('customers.sample_template')->middleware('permission:customers.view');
+    Route::post('/customers/import', [CustomerController::class, 'import'])
+        ->name('customers.import')->middleware('permission:' . $pickPermission('customers', 'create'));
+
     $resourceWithPerms('customers', CustomerController::class, 'customers');
 
     // Sales Section

@@ -7,7 +7,15 @@
         <h4 class="fw-bold mb-0 text-dark"><i class="bi bi-people-fill text-success me-2"></i>Clients</h4>
         <p class="text-muted small mb-0">Manage your complete client database.</p>
     </div>
-    <a href="{{ route('customers.create') }}" class="btn btn-success shadow-sm"><i class="bi bi-plus-lg me-1"></i>Add Client</a>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <a href="{{ route('customers.sample_template') }}" class="btn btn-outline-success shadow-sm" title="Download Sample CSV Template">
+            <i class="bi bi-file-earmark-arrow-down me-1"></i>Sample Data
+        </a>
+        <button type="button" class="btn btn-outline-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#importClientsModal">
+            <i class="bi bi-file-earmark-excel me-1"></i>Import Excel / CSV
+        </button>
+        <a href="{{ route('customers.create') }}" class="btn btn-success shadow-sm"><i class="bi bi-plus-lg me-1"></i>Add Client</a>
+    </div>
 </div>
 
 {{-- Filters --}}
@@ -92,6 +100,45 @@
     @endif
 </div>
 
+{{-- Import Clients Modal --}}
+<div class="modal fade" id="importClientsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form method="POST" action="{{ route('customers.import') }}" enctype="multipart/form-data" id="importClientsForm">
+                @csrf
+                <div class="modal-header border-bottom">
+                    <h6 class="modal-title fw-bold text-dark">
+                        <i class="bi bi-file-earmark-excel-fill text-success me-2"></i>Import Clients from Excel / CSV
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="alert alert-info small py-2 mb-3">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Upload a <strong>.csv</strong> file (saved from Excel). Selecting a file will automatically upload and import your clients.
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Choose Excel / CSV File <span class="text-danger">*</span></label>
+                        <input type="file" name="import_file" id="clientImportFileInput" accept=".csv,text/csv" class="form-control" required>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center small text-muted">
+                        <span>Need the column format?</span>
+                        <a href="{{ route('customers.sample_template') }}" class="text-success fw-semibold text-decoration-none">
+                            <i class="bi bi-download me-1"></i>Download Sample Data
+                        </a>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-top">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success btn-sm px-3 fw-semibold" id="importClientsSubmitBtn">
+                        <i class="bi bi-upload me-1"></i>Upload & Import
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 {{-- Delete Modal --}}
 <div class="modal fade" id="deleteModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-sm">
@@ -117,6 +164,17 @@ document.querySelectorAll('.btn-delete').forEach(btn => {
         document.getElementById('delete-form').action = `/customers/${this.dataset.id}`;
         new bootstrap.Modal(document.getElementById('deleteModal')).show();
     });
+});
+
+document.getElementById('clientImportFileInput')?.addEventListener('change', function () {
+    if (this.files && this.files.length > 0) {
+        const btn = document.getElementById('importClientsSubmitBtn');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Uploading...';
+        }
+        document.getElementById('importClientsForm').submit();
+    }
 });
 </script>
 @endpush

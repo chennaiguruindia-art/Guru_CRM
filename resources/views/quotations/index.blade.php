@@ -38,6 +38,16 @@
                         @endforeach
                     </select>
                 </div>
+                @if(auth()->user()->canSeeAllBranches() && !empty($branches) && $branches->isNotEmpty())
+                <div class="col-6 col-md-2">
+                    <select name="branch_id" class="form-select form-select-sm">
+                        <option value="">All Branches</option>
+                        @foreach($branches as $b)
+                            <option value="{{ $b->id }}" @selected((string)request('branch_id') === (string)$b->id)>{{ $b->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                @endif
                 <div class="col-6 col-md-2 d-flex gap-2">
                     <button type="submit" class="btn btn-success btn-sm flex-fill"><i class="bi bi-search me-1"></i>Filter</button>
                     <a href="{{ route('quotations.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x-lg"></i></a>

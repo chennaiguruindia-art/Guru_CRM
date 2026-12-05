@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\QuotationRequest;
+use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Quotation;
 use App\Services\AuditLogger;
@@ -18,7 +19,19 @@ class QuotationController extends Controller
 {
     public function index(Request $request): View|JsonResponse
     {
-        $query = Quotation::with(['customer', 'salesPerson'])->latest('date')->latest('id');
+        $user = $request->user();
+        $query = Quotation::with(['customer', 'salesPerson', 'branch'])->latest('date')->latest('id');
+
+        if ($user && ! $user->canSeeAllBranches()) {
+            $branchId = $user->branchId();
+            if ($branchId === null) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->where('branch_id', $branchId);
+            }
+        } elseif ($request->filled('branch_id')) {
+            $query->where('branch_id', $request->input('branch_id'));
+        }
 
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -47,13 +60,22 @@ class QuotationController extends Controller
             ]);
         }
 
-        return view('quotations.index', compact('quotations'));
+        $branches = $user && $user->canSeeAllBranches()
+            ? Branch::where('status', 'active')->orderBy('name')->get()
+            : collect();
+
+        return view('quotations.index', compact('quotations', 'branches'));
     }
 
     public function create(Request $request): View
     {
+        $user = $request->user();
         $customerId = $request->query('customer_id');
-        $customers = Customer::where('status', 'Active')->orderBy('name')->get();
+        $customerQuery = Customer::where('status', 'Active')->orderBy('name');
+        if ($user && ! $user->canSeeAllBranches()) {
+            $customerQuery->where('branch_id', $user->branchId());
+        }
+        $customers = $customerQuery->get();
 
         return view('quotations.create', compact('customers', 'customerId'));
     }
@@ -167,20 +189,28 @@ class QuotationController extends Controller
         return redirect()->route('quotations.show', $quotation)->with('success', 'Quotation created successfully!');
     }
 
-    public function show(Quotation $quotation): View
+    public function show(Request $request, Quotation $quotation): View
     {
-        $quotation->load(['customer', 'salesPerson', 'items']);
+        $this->authorizeBranchAccess($request, $quotation);
+        $quotation->load(['customer', 'salesPerson', 'items', 'branch']);
         return view('quotations.show', compact('quotation'));
     }
 
-    public function edit(Quotation $quotation): View
+    public function edit(Request $request, Quotation $quotation): View
     {
-        $customers = Customer::where('status', 'Active')->orderBy('name')->get();
+        $this->authorizeBranchAccess($request, $quotation);
+        $user = $request->user();
+        $customerQuery = Customer::where('status', 'Active')->orderBy('name');
+        if ($user && ! $user->canSeeAllBranches()) {
+            $customerQuery->where('branch_id', $user->branchId());
+        }
+        $customers = $customerQuery->get();
         return view('quotations.edit', compact('quotation', 'customers'));
     }
 
     public function update(QuotationRequest $request, Quotation $quotation): RedirectResponse|JsonResponse
     {
+        $this->authorizeBranchAccess($request, $quotation);
         $validated = $request->validated();
         $old = $quotation->toArray();
 
@@ -223,14 +253,16 @@ class QuotationController extends Controller
         return redirect()->route('quotations.show', $quotation)->with('success', 'Quotation updated successfully!');
     }
 
-    public function print(Quotation $quotation): View
+    public function print(Request $request, Quotation $quotation): View
     {
+        $this->authorizeBranchAccess($request, $quotation);
         $quotation->load(['customer', 'salesPerson', 'items']);
         return view('quotations.print', compact('quotation'));
     }
 
     public function updateStatus(Request $request, Quotation $quotation): RedirectResponse|JsonResponse
     {
+        $this->authorizeBranchAccess($request, $quotation);
         $validated = $request->validate([
             'status' => ['required', 'in:Draft,Pending,Sent,Under Review,Approved,Rejected,Expired'],
         ]);
@@ -252,6 +284,7 @@ class QuotationController extends Controller
 
     public function destroy(Request $request, Quotation $quotation): RedirectResponse|JsonResponse
     {
+        $this->authorizeBranchAccess($request, $quotation);
         $id = $quotation->id;
         $quotation->delete();
 
@@ -442,5 +475,13 @@ class QuotationController extends Controller
         }
 
         return back()->with($imported > 0 ? 'success' : 'error', $msg);
+    }
+
+    private function authorizeBranchAccess(Request $request, Quotation $quotation): void
+    {
+        $user = $request->user();
+        if ($user && ! $user->canSeeAllBranches() && (int) $quotation->branch_id !== (int) $user->branchId()) {
+            abort(403, 'Unauthorized access to quotation in another branch.');
+        }
     }
 }

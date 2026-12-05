@@ -168,9 +168,17 @@
             <i class="bi bi-lightning-charge-fill fs-5"></i>
         </div>
         <div>
+            @php
+                $lockDate = $currentPayslip->payment_date;
+                if (! $lockDate) {
+                    $lockDate = ! empty($currentPayslip->salary_month)
+                        ? \Carbon\Carbon::parse($currentPayslip->salary_month . '-01')->endOfMonth()
+                        : now('Asia/Kolkata')->endOfMonth();
+                }
+            @endphp
             <div class="fw-bold text-dark">Live Dynamic Statement for {{ $currentPayslip->month_name }}</div>
             <div class="text-muted small">
-                This payslip is <strong>100% dynamic</strong>. You can view it anytime without waiting for month-end! As you punch daily, your payable days, LOP, and net salary recalculate automatically. Final salary is locked on <strong>{{ $currentPayslip->payment_date?->format('d M Y') ?? \Carbon\Carbon::createFromFormat('Y-m', $currentPayslip->salary_month)->endOfMonth()->format('d M Y') }}</strong> (last day of the month).
+                This payslip is <strong>100% dynamic</strong>. You can view it anytime without waiting for month-end! As you punch daily, your payable days, LOP, and net salary recalculate automatically. Final salary is locked on <strong>{{ $lockDate->format('d M Y') }}</strong> (last day of the month).
             </div>
         </div>
     </div>

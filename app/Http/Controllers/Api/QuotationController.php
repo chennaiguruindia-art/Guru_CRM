@@ -13,7 +13,19 @@ class QuotationController extends BaseApiController
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Quotation::with(['customer', 'salesPerson'])->latest('date');
+        $user = $request->user();
+        $query = Quotation::with(['customer', 'salesPerson', 'branch'])->latest('date');
+
+        if ($user && ! $user->canSeeAllBranches()) {
+            $branchId = $user->branchId();
+            if ($branchId === null) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->where('branch_id', $branchId);
+            }
+        } elseif ($request->filled('branch_id')) {
+            $query->where('branch_id', $request->input('branch_id'));
+        }
 
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -87,6 +99,7 @@ class QuotationController extends BaseApiController
                 'date' => $validated['date'],
                 'valid_until' => $validated['valid_until'] ?? null,
                 'sales_person_id' => $validated['sales_person_id'] ?? $request->user()->id,
+                'branch_id' => $request->user()?->branchId(),
                 'subtotal' => $subtotal,
                 'discount_type' => $discountType,
                 'discount_value' => $discountValue,
@@ -115,15 +128,21 @@ class QuotationController extends BaseApiController
         );
     }
 
-    public function show(Quotation $quotation): JsonResponse
+    public function show(Request $request, Quotation $quotation): JsonResponse
     {
-        $quotation->load(['customer', 'salesPerson', 'items']);
+        if ($forbidden = $this->authorizeBranchAccess($request, $quotation)) {
+            return $forbidden;
+        }
+        $quotation->load(['customer', 'salesPerson', 'items', 'branch']);
 
         return $this->successResponse($quotation, 'Quotation retrieved successfully');
     }
 
     public function updateStatus(Request $request, Quotation $quotation): JsonResponse
     {
+        if ($forbidden = $this->authorizeBranchAccess($request, $quotation)) {
+            return $forbidden;
+        }
         $validated = $request->validate([
             'status' => ['required', 'string', 'in:Draft,Sent,Under Review,Approved,Rejected'],
         ]);
@@ -135,13 +154,26 @@ class QuotationController extends BaseApiController
         return $this->successResponse($quotation->fresh(['customer', 'salesPerson', 'items']), 'Quotation status updated');
     }
 
-    public function destroy(Quotation $quotation): JsonResponse
+    public function destroy(Request $request, Quotation $quotation): JsonResponse
     {
+        if ($forbidden = $this->authorizeBranchAccess($request, $quotation)) {
+            return $forbidden;
+        }
         $id = $quotation->id;
         $quotation->delete();
 
         AuditLogger::log('delete', 'quotations', $id);
 
         return $this->successResponse(null, 'Quotation deleted successfully');
+    }
+
+    private function authorizeBranchAccess(Request $request, Quotation $quotation): ?JsonResponse
+    {
+        $user = $request->user();
+        if ($user && ! $user->canSeeAllBranches() && (int) $quotation->branch_id !== (int) $user->branchId()) {
+            return $this->errorResponse('Unauthorized access to quotation in another branch.', 403);
+        }
+
+        return null;
     }
 }

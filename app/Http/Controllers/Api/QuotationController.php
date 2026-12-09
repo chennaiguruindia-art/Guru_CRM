@@ -14,7 +14,7 @@ class QuotationController extends BaseApiController
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $query = Quotation::with(['customer', 'salesPerson', 'branch'])->latest('date');
+        $query = Quotation::with(['customer', 'salesPerson', 'branch'])->orderBy('id', 'asc');
 
         if ($user && ! $user->canSeeAllBranches()) {
             $branchId = $user->branchId();

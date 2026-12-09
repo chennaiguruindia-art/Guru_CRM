@@ -20,7 +20,7 @@ class QuotationController extends Controller
     public function index(Request $request): View|JsonResponse
     {
         $user = $request->user();
-        $query = Quotation::with(['customer', 'salesPerson', 'branch'])->latest('date')->latest('id');
+        $query = Quotation::with(['customer', 'salesPerson', 'branch'])->orderBy('id', 'asc');
 
         if ($user && ! $user->canSeeAllBranches()) {
             $branchId = $user->branchId();

@@ -89,10 +89,15 @@ class AttendanceController extends Controller
             ->get()
             ->keyBy('employee_id');
 
+        $unmarkedCount = $employees->filter(fn ($emp) => ! $attendances->has($emp->id))->count();
+
         // Filter by attendance status if requested
         if (! empty($statusFilter)) {
             $employees = $employees->filter(function ($emp) use ($attendances, $statusFilter) {
                 $att = $attendances->get($emp->id);
+                if (strcasecmp($statusFilter, 'Absent') === 0) {
+                    return $att === null || strcasecmp($att->status, 'Absent') === 0;
+                }
                 if ($statusFilter === 'Not Marked') {
                     return $att === null;
                 }
@@ -101,7 +106,7 @@ class AttendanceController extends Controller
         }
 
         $presentCount = $attendances->where('status', 'Present')->count();
-        $absentCount = $attendances->where('status', 'Absent')->count();
+        $absentCount = $attendances->where('status', 'Absent')->count() + $unmarkedCount;
         $leaveCount = $attendances->where('status', 'Leave')->count();
         $halfDayCount = $attendances->where('status', 'Half-Day')->count();
 
@@ -212,7 +217,7 @@ class AttendanceController extends Controller
                     $emp->name,
                     $emp->department ?? '-',
                     $emp->designation ?? '-',
-                    $att ? $att->status : 'Not Marked',
+                    $att ? $att->status : 'Absent',
                     $att && $att->check_in ? Carbon::parse($att->check_in)->format('H:i') : '-',
                     $att?->check_in_address ?? '-',
                     $att?->check_in_latitude ?? '-',

@@ -112,7 +112,6 @@
                                     <option value="Half-Day" {{ request('status') == 'Half-Day' ? 'selected' : '' }}>Half-Day</option>
                                     <option value="Absent" {{ request('status') == 'Absent' ? 'selected' : '' }}>Absent</option>
                                     <option value="Leave" {{ request('status') == 'Leave' ? 'selected' : '' }}>Leave</option>
-                                    <option value="Not Marked" {{ request('status') == 'Not Marked' ? 'selected' : '' }}>Not Marked / Pending</option>
                                 </select>
                             </div>
 
@@ -239,7 +238,7 @@
                         $att = $attendances->get($emp->id);
                         $hasIn = $att && !empty($att->check_in);
                         $hasOut = $att && !empty($att->check_out);
-                        $status = $att ? $att->status : 'Not Marked';
+                        $status = $att ? $att->status : 'Absent';
 
                         // Data payload for modal view
                         $payload = [

@@ -160,17 +160,26 @@
                                    id="dateNavInput"
                                    name="date"
                                    value="{{ $date }}"
+                                   max="{{ $today ?? now()->toDateString() }}"
                                    onchange="document.getElementById('dateNavForm').submit()"
                                    style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;"
                                    title="Choose a particular date">
                         </form>
                     </div>
 
-                    <a href="{{ route('attendance.index', array_merge(request()->query(), ['date' => $nextDate])) }}" 
-                       class="text-decoration-none text-secondary px-1 py-1 hover-opacity" 
-                       title="Next Day ({{ $nextDate }})">
-                        <i class="bi bi-chevron-right fw-bold"></i>
-                    </a>
+                    @if($canGoNext ?? ($date < now()->toDateString()))
+                        <a href="{{ route('attendance.index', array_merge(request()->query(), ['date' => $nextDate])) }}" 
+                           class="text-decoration-none text-secondary px-1 py-1 hover-opacity" 
+                           title="Next Day ({{ $nextDate }})">
+                            <i class="bi bi-chevron-right fw-bold"></i>
+                        </a>
+                    @else
+                        <span class="text-muted px-1 py-1 opacity-50"
+                              style="cursor: not-allowed;"
+                              title="Cannot view future dates">
+                            <i class="bi bi-chevron-right fw-bold"></i>
+                        </span>
+                    @endif
                 </div>
 
                 {{-- Download Button --}}

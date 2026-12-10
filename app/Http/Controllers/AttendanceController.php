@@ -30,14 +30,22 @@ class AttendanceController extends Controller
         });
 
         $user = $request->user();
-        $date = $request->input('date', now()->toDateString());
+        $today = now()->toDateString();
+        $date = $request->input('date', $today);
         $search = $request->input('search');
         $department = $request->input('department');
         $statusFilter = $request->input('status');
 
-        $carbonDate = Carbon::parse($date);
+        $carbonDate = Carbon::parse($date)->startOfDay();
+        $todayCarbon = Carbon::parse($today)->startOfDay();
+        if ($carbonDate->gt($todayCarbon)) {
+            $carbonDate = $todayCarbon->copy();
+            $date = $today;
+        }
+
         $prevDate = $carbonDate->copy()->subDay()->toDateString();
         $nextDate = $carbonDate->copy()->addDay()->toDateString();
+        $canGoNext = $carbonDate->lt($todayCarbon);
         $formattedDate = $carbonDate->format('d M Y');
 
         $employeeQuery = Employee::with('branch')->where('status', 'active');
@@ -128,8 +136,10 @@ class AttendanceController extends Controller
             'employees',
             'attendances',
             'date',
+            'today',
             'prevDate',
             'nextDate',
+            'canGoNext',
             'formattedDate',
             'presentCount',
             'absentCount',
@@ -147,7 +157,11 @@ class AttendanceController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();
-        $date = $request->input('date', now()->toDateString());
+        $today = now()->toDateString();
+        $date = $request->input('date', $today);
+        if (Carbon::parse($date)->startOfDay()->gt(Carbon::parse($today)->startOfDay())) {
+            return redirect()->route('attendance.index', ['date' => $today])->with('error', 'Cannot mark attendance for a future date.');
+        }
         $entries = $request->input('attendance', []);
         $checkIns = $request->input('check_in', []);
         $checkOuts = $request->input('check_out', []);

@@ -114,8 +114,11 @@
                         <td class="border border-dark fw-semibold px-2 py-1" style="width: 28%;">{{ $employee->name }}</td>
                         <td class="border border-dark fw-bold px-2 py-1 text-nowrap" style="width: 20%; background-color: #f8fafc;">Total No of Days:</td>
                         <td class="border border-dark fw-semibold text-center px-2 py-1" style="width: 8%;">{{ $payslip->total_working_days }}</td>
-                        <td class="border border-dark fw-bold px-2 py-1 text-nowrap" style="width: 18%; background-color: #f8fafc;">No of Days Present:</td>
-                        <td class="border border-dark fw-semibold text-center px-2 py-1" style="width: 12%;">{{ fmod($payslip->paid_days, 1) == 0 ? (int)$payslip->paid_days : $payslip->paid_days }}</td>
+                        <td class="border border-dark fw-bold px-2 py-1 text-nowrap" style="width: 18%; background-color: #f8fafc;">No of Days Absent:</td>
+                        @php
+                            $absentDays = max(0, (float) $payslip->total_working_days - (float) $payslip->paid_days);
+                        @endphp
+                        <td class="border border-dark fw-semibold text-center px-2 py-1 text-danger" style="width: 12%;">{{ fmod($absentDays, 1) == 0 ? (int) $absentDays : $absentDays }}</td>
                     </tr>
                     <tr>
                         <td class="border border-dark fw-bold px-2 py-1" style="background-color: #f8fafc;">Emp No:</td>

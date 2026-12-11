@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\QuotationRequest;
 use App\Models\Branch;
 use App\Models\Customer;
+use App\Models\Lead;
 use App\Models\Quotation;
 use App\Services\AuditLogger;
 use Carbon\Carbon;
@@ -84,7 +85,7 @@ class QuotationController extends Controller
     {
         $validated = $request->validated();
 
-        $quotation = DB::transaction(function () use ($validated) {
+        $quotation = DB::transaction(function () use ($validated, $request) {
             $customer = ! empty($validated['customer_id'])
                 ? Customer::find($validated['customer_id'])
                 : null;
@@ -153,7 +154,9 @@ class QuotationController extends Controller
                 'approximate_value' => $approxValue,
                 'approved_value' => $validated['approved_value'] ?? null,
                 'remarks' => $validated['remarks'] ?? null,
-                'branch_id' => auth()->user()?->branchId(),
+                'branch_id' => $request->user()?->canSeeAllBranches()
+                    ? ($request->input('branch_id') ?: ($customer?->branch_id ?? auth()->user()?->branchId()))
+                    : auth()->user()?->branchId(),
                 'date' => $validated['date'],
                 'valid_until' => $validated['valid_until'] ?? null,
                 'sales_person_id' => $validated['sales_person_id'] ?? auth()->id(),
@@ -264,7 +267,7 @@ class QuotationController extends Controller
     {
         $this->authorizeBranchAccess($request, $quotation);
         $validated = $request->validate([
-            'status' => ['required', 'in:Draft,Pending,Sent,Under Review,Approved,Rejected,Expired'],
+            'status' => ['required', 'in:Sent,Under Review,Approved,Rejected'],
         ]);
 
         $quotation->update(['status' => $validated['status']]);
@@ -280,6 +283,95 @@ class QuotationController extends Controller
         }
 
         return back()->with('success', 'Quotation status updated successfully.');
+    }
+
+    /**
+     * Move a quotation into Prospectors (Lead channel = Prospectors).
+     */
+    public function moveToProspector(Request $request, Quotation $quotation): RedirectResponse|JsonResponse
+    {
+        $this->authorizeBranchAccess($request, $quotation);
+
+        $leadName = $quotation->client_name ?: ($quotation->customer?->name ?? 'Prospect');
+        $remarksText = trim('From Quotation: ' . $quotation->quotation_number . ($quotation->remarks ? ' | ' . $quotation->remarks : ''));
+
+        $lead = Lead::create([
+            'lead_code' => Lead::generateCode($quotation->branch_id, Lead::CHANNELS['prospective_detail']),
+            'name' => $leadName,
+            'company_name' => $quotation->client_name,
+            'phone' => $quotation->contact ?: ($quotation->customer?->phone ?? '—'),
+            'address' => $quotation->client_address,
+            'area' => $quotation->area,
+            'interested_service' => $quotation->type_of_service,
+            'expected_value' => $quotation->approximate_value,
+            'remarks' => $remarksText,
+            'source' => Lead::CHANNELS['prospective_detail'],
+            'status' => 'Qualified',
+            'priority' => 'Medium',
+            'branch_id' => $quotation->branch_id,
+            'assigned_to_id' => $quotation->sales_person_id ?? auth()->id(),
+            'created_by_id' => auth()->id(),
+        ]);
+
+        AuditLogger::log('prospector', 'quotations', $quotation->id, null, ['lead_id' => $lead->id]);
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Quotation moved to Prospectors successfully',
+                'data' => $lead,
+            ]);
+        }
+
+        return redirect()->route('prospective_details.index')
+            ->with('success', "Quotation {$quotation->quotation_number} moved to Prospectors!");
+    }
+
+    /**
+     * Convert a quotation into a Client (Convertors).
+     */
+    public function convertToClient(Request $request, Quotation $quotation): RedirectResponse|JsonResponse
+    {
+        $this->authorizeBranchAccess($request, $quotation);
+
+        $customer = $quotation->customer;
+        if (! $customer) {
+            $clientName = $quotation->client_name ?: 'Client';
+            $notesText = trim('Converted from Quotation: ' . $quotation->quotation_number . ($quotation->remarks ? ' | ' . $quotation->remarks : ''));
+
+            $customer = Customer::create([
+                'customer_code' => Customer::generateCode(),
+                'customer_type' => $request->input('customer_type', 'Company'),
+                'name' => $clientName,
+                'company_name' => $quotation->client_name,
+                'phone' => $quotation->contact ?: '—',
+                'address' => $quotation->client_address,
+                'city' => $quotation->area,
+                'status' => 'Active',
+                'branch_id' => $quotation->branch_id,
+                'assigned_to_id' => $quotation->sales_person_id ?? auth()->id(),
+                'created_by_id' => auth()->id(),
+                'notes' => $notesText,
+            ]);
+        }
+
+        $quotation->update([
+            'customer_id' => $customer->id,
+            'status' => 'Approved',
+        ]);
+
+        AuditLogger::log('convert', 'quotations', $quotation->id, null, ['customer_id' => $customer->id]);
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Quotation converted to Client successfully',
+                'data' => $customer,
+            ]);
+        }
+
+        return redirect()->route('customers.show', $customer)
+            ->with('success', "Quotation {$quotation->quotation_number} converted to Client successfully!");
     }
 
     public function destroy(Request $request, Quotation $quotation): RedirectResponse|JsonResponse
@@ -318,6 +410,7 @@ class QuotationController extends Controller
             fputs($handle, "\xEF\xBB\xBF");
 
             fputcsv($handle, [
+                'Quotation Number',
                 'Date (YYYY-MM-DD)',
                 'Client Name',
                 'Client Address',
@@ -329,9 +422,11 @@ class QuotationController extends Controller
                 'Approved Value',
                 'Status',
                 'Remarks',
+                'Branch',
             ]);
 
             fputcsv($handle, [
+                'QT-' . now('Asia/Kolkata')->format('Y') . '-0001',
                 now('Asia/Kolkata')->format('Y-m-d'),
                 'Infosys Tech Park',
                 'Plot 44, Sholinganallur OMR, Chennai',
@@ -343,9 +438,11 @@ class QuotationController extends Controller
                 '42000 Agreed',
                 'Approved',
                 'Approved by Facility Manager',
+                'Chennai',
             ]);
 
             fputcsv($handle, [
+                'QT-' . now('Asia/Kolkata')->format('Y') . '-0002',
                 now('Asia/Kolkata')->format('Y-m-d'),
                 'Brigade Gateway Residences',
                 'Dr Rajkumar Road, Malleshwaram, Bangalore',
@@ -357,6 +454,7 @@ class QuotationController extends Controller
                 'Pending Approval',
                 'Sent',
                 'Proposal shared over email',
+                'Bangalore',
             ]);
 
             fclose($handle);
@@ -370,6 +468,7 @@ class QuotationController extends Controller
     {
         $request->validate([
             'import_file' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
+            'branch_id' => ['nullable', 'exists:branches,id'],
         ]);
 
         $filePath = $request->file('import_file')->getRealPath();
@@ -404,59 +503,105 @@ class QuotationController extends Controller
             return isset($row[$fallbackIdx]) ? trim((string) $row[$fallbackIdx]) : '';
         };
 
-        $allowedStatuses = ['Draft', 'Pending', 'Sent', 'Under Review', 'Approved', 'Rejected', 'Expired'];
+        $allowedStatuses = ['Sent', 'Under Review', 'Approved', 'Rejected'];
         $imported = 0;
         $skipped = 0;
+        $duplicateSkipped = 0;
+        $user = $request->user();
         $userId = auth()->id();
-        $branchId = auth()->user()?->branchId();
+        $canSeeAllBranches = $user && $user->canSeeAllBranches();
+        $defaultBranchId = $canSeeAllBranches
+            ? ($request->filled('branch_id') ? (int) $request->input('branch_id') : $user?->branchId())
+            : $user?->branchId();
+        $allBranches = $canSeeAllBranches ? Branch::all() : collect();
+
+        $hasQuotationNumberCol = isset($headerMap['quotationnumber'])
+            || isset($headerMap['quotationno'])
+            || isset($headerMap['quoteno'])
+            || isset($headerMap['qtno']);
+        $offset = $hasQuotationNumberCol ? 1 : 0;
 
         while (($row = fgetcsv($handle)) !== false) {
             if (empty(array_filter($row, fn ($v) => trim((string) $v) !== ''))) {
                 continue;
             }
 
-            $clientName = $getVal($row, ['clientname', 'client', 'name'], 1);
+            $clientName = $getVal($row, ['clientname', 'client', 'name'], 1 + $offset);
             if ($clientName === '') {
                 $skipped++;
                 continue;
             }
 
-            $rawDate = $getVal($row, ['date', 'dateyyyymmdd', 'quotationdate'], 0);
+            $quotationNumber = '';
+            if ($hasQuotationNumberCol) {
+                $quotationNumber = $getVal($row, ['quotationnumber', 'quotationno', 'quoteno', 'qtno'], 0);
+            }
+            if ($quotationNumber !== '') {
+                if (Quotation::withTrashed()->where('quotation_number', $quotationNumber)->exists()) {
+                    $duplicateSkipped++;
+                    continue;
+                }
+            } else {
+                $quotationNumber = Quotation::generateNumber();
+            }
+
+            $rawDate = $getVal($row, ['date', 'dateyyyymmdd', 'quotationdate'], 0 + $offset);
             try {
                 $parsedDate = $rawDate !== '' ? Carbon::parse(str_replace('/', '-', $rawDate))->toDateString() : now('Asia/Kolkata')->toDateString();
             } catch (\Throwable $e) {
                 $parsedDate = now('Asia/Kolkata')->toDateString();
             }
 
-            $rawApprox = preg_replace('/[^0-9.]/', '', $getVal($row, ['approximatevalue', 'approxvalue', 'amount'], 7));
+            $rawApprox = preg_replace('/[^0-9.]/', '', $getVal($row, ['approximatevalue', 'approxvalue', 'amount'], 7 + $offset));
             $approxValue = $rawApprox !== '' ? (float) $rawApprox : 0.0;
 
-            $rawStatus = $getVal($row, ['status'], 9);
-            $status = in_array($rawStatus, $allowedStatuses, true) ? $rawStatus : 'Draft';
+            $rawStatus = $getVal($row, ['status'], 9 + $offset);
+            $status = in_array($rawStatus, $allowedStatuses, true) ? $rawStatus : 'Sent';
 
-            $remarks = $getVal($row, ['remarks', 'notes'], 10) ?: null;
+            $remarks = $getVal($row, ['remarks', 'notes'], 10 + $offset) ?: null;
 
-            $matchedCustomer = Customer::where('name', $clientName)->first();
+            $customerQuery = Customer::where('name', $clientName);
+            if (! $canSeeAllBranches && $defaultBranchId) {
+                $customerQuery->where('branch_id', $defaultBranchId);
+            }
+            $matchedCustomer = $customerQuery->first();
+
+            $rowBranchId = $defaultBranchId;
+            if ($canSeeAllBranches) {
+                $rawBranch = $getVal($row, ['branch', 'branchname', 'branchcode'], 11 + $offset);
+                if ($rawBranch !== '') {
+                    $matchedBranch = $allBranches->first(function ($b) use ($rawBranch) {
+                        return strcasecmp($b->name, $rawBranch) === 0
+                            || strcasecmp((string) $b->code, $rawBranch) === 0
+                            || strcasecmp($b->display_name, $rawBranch) === 0;
+                    });
+                    if ($matchedBranch) {
+                        $rowBranchId = $matchedBranch->id;
+                    }
+                } elseif (! $rowBranchId && $matchedCustomer?->branch_id) {
+                    $rowBranchId = $matchedCustomer->branch_id;
+                }
+            }
 
             Quotation::create([
-                'quotation_number' => Quotation::generateNumber(),
+                'quotation_number' => $quotationNumber,
                 'customer_id' => $matchedCustomer?->id,
                 'date' => $parsedDate,
                 'client_name' => $clientName,
-                'client_address' => $getVal($row, ['clientaddress', 'address'], 2) ?: null,
-                'contact' => $getVal($row, ['contact', 'phone', 'mobile'], 3) ?: null,
-                'type_of_service' => $getVal($row, ['typeofservice', 'service', 'servicetype'], 4) ?: null,
-                'area' => $getVal($row, ['area'], 5) ?: null,
-                'frequency' => $getVal($row, ['frequency'], 6) ?: null,
+                'client_address' => $getVal($row, ['clientaddress', 'address'], 2 + $offset) ?: null,
+                'contact' => $getVal($row, ['contact', 'phone', 'mobile'], 3 + $offset) ?: null,
+                'type_of_service' => $getVal($row, ['typeofservice', 'service', 'servicetype'], 4 + $offset) ?: null,
+                'area' => $getVal($row, ['area'], 5 + $offset) ?: null,
+                'frequency' => $getVal($row, ['frequency'], 6 + $offset) ?: null,
                 'approximate_value' => $approxValue,
-                'approved_value' => $getVal($row, ['approvedvalue', 'approvevalue'], 8) ?: null,
+                'approved_value' => $getVal($row, ['approvedvalue', 'approvevalue'], 8 + $offset) ?: null,
                 'status' => $status,
                 'remarks' => $remarks,
                 'notes' => $remarks,
                 'subtotal' => $approxValue,
                 'grand_total' => $approxValue,
                 'sales_person_id' => $userId,
-                'branch_id' => $branchId,
+                'branch_id' => $rowBranchId,
             ]);
 
             $imported++;
@@ -467,11 +612,15 @@ class QuotationController extends Controller
         AuditLogger::log('import', 'quotations', 0, null, [
             'imported' => $imported,
             'skipped' => $skipped,
+            'duplicate_skipped' => $duplicateSkipped,
         ]);
 
         $msg = "{$imported} quotation(s) imported successfully!";
         if ($skipped > 0) {
             $msg .= " ({$skipped} row(s) skipped due to missing Client Name.)";
+        }
+        if ($duplicateSkipped > 0) {
+            $msg .= " ({$duplicateSkipped} row(s) skipped due to duplicate Quotation Number.)";
         }
 
         return back()->with($imported > 0 ? 'success' : 'error', $msg);

@@ -73,7 +73,7 @@ class QuotationRequest extends FormRequest
             'date' => ['required', 'date'],
             'client_name' => ['required_without:customer_id', 'nullable', 'string', 'max:255'],
             'client_address' => ['nullable', 'string'],
-            'contact' => ['nullable', 'string', 'max:100'],
+            'contact' => ['required', 'string', 'max:100'],
             'type_of_service' => ['nullable', 'string', 'max:255'],
             'area' => ['nullable', 'string', 'max:255'],
             'frequency' => ['nullable', 'string', 'max:255'],

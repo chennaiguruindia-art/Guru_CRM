@@ -139,6 +139,7 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
         ->name('portal.profile.documents.download');
     Route::redirect('/portal/family', '/portal/profile');
     Route::get('/portal/payslips', [PortalController::class, 'payslips'])->name('portal.payslips');
+    Route::get('/portal/payslips/{month}/download', [PortalController::class, 'downloadPayslip'])->name('portal.payslip.download');
     Route::get('/portal/payslips/{month}', [PortalController::class, 'showPayslip'])->name('portal.payslip.show');
 
     // Serve attendance selfies when stored in storage/framework fallback
@@ -171,6 +172,8 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
     $resourceWithPerms('leads', LeadController::class, 'leads');
     Route::post('/leads/{lead}/convert', [LeadController::class, 'convert'])
         ->name('leads.convert')->middleware('permission:leads.convert');
+    Route::post('/leads/{lead}/prospective', [LeadController::class, 'moveToProspective'])
+        ->name('leads.prospective')->middleware('permission:' . $pickPermission('leads', 'edit', 'convert'));
     Route::post('/leads/{lead}/reject', [LeadController::class, 'reject'])
         ->name('leads.reject')->middleware('permission:' . $pickPermission('leads', 'edit', 'delete'));
     Route::post('/leads/{lead}/activity', [LeadController::class, 'addActivity'])
@@ -185,6 +188,8 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
         ->name('promotion_emails.index')->middleware('permission:leads.promotion');
     Route::get('/existing-client-visits', [LeadController::class, 'clientVisits'])
         ->name('client_visits.index')->middleware('permission:leads.existing_client');
+    Route::get('/prospective-details', [LeadController::class, 'prospectiveDetails'])
+        ->name('prospective_details.index')->middleware('permission:leads.view');
 
     Route::get('/customers/sample-template', [CustomerController::class, 'downloadSampleTemplate'])
         ->name('customers.sample_template')->middleware('permission:customers.view');
@@ -206,6 +211,10 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
         ->name('quotations.status')->middleware('permission:' . $pickPermission('quotations', 'edit', 'create'));
     Route::get('/quotations/{quotation}/print', [QuotationController::class, 'print'])
         ->name('quotations.print')->middleware('permission:' . $pickPermission('quotations', 'view'));
+    Route::post('/quotations/{quotation}/prospector', [QuotationController::class, 'moveToProspector'])
+        ->name('quotations.prospector')->middleware('permission:' . $pickPermission('quotations', 'edit', 'create'));
+    Route::post('/quotations/{quotation}/convert', [QuotationController::class, 'convertToClient'])
+        ->name('quotations.convert')->middleware('permission:' . $pickPermission('quotations', 'edit', 'create'));
 
     $resourceWithPerms('projects', ProjectController::class, 'projects');
     $resourceWithPerms('work-orders', WorkOrderController::class, 'work_orders');

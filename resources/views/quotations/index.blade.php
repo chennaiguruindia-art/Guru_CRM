@@ -31,16 +31,16 @@
                            value="{{ request('search') }}">
                 </div>
                 <div class="col-6 col-md-3">
-                    <select name="status" class="form-select form-select-sm">
+                    <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
                         <option value="">All Statuses</option>
-                        @foreach(['Draft', 'Pending', 'Sent', 'Under Review', 'Approved', 'Rejected', 'Expired'] as $s)
+                        @foreach(['Sent', 'Under Review', 'Approved', 'Rejected'] as $s)
                             <option value="{{ $s }}" @selected(request('status') === $s)>{{ $s }}</option>
                         @endforeach
                     </select>
                 </div>
                 @if(auth()->user()->canSeeAllBranches() && !empty($branches) && $branches->isNotEmpty())
                 <div class="col-6 col-md-2">
-                    <select name="branch_id" class="form-select form-select-sm">
+                    <select name="branch_id" class="form-select form-select-sm" onchange="this.form.submit()">
                         <option value="">All Branches</option>
                         @foreach($branches as $b)
                             <option value="{{ $b->id }}" @selected((string)request('branch_id') === (string)$b->id)>{{ $b->name }}</option>
@@ -72,6 +72,9 @@
                     <th>Approx. Value</th>
                     <th>Approved Value</th>
                     <th>Status</th>
+                    @if(auth()->user()->canSeeAllBranches())
+                    <th>Branch</th>
+                    @endif
                     <th class="text-end">Actions</th>
                 </tr>
             </thead>
@@ -111,18 +114,27 @@
                             {{ $quotation->status }}
                         </span>
                     </td>
+                    @if(auth()->user()->canSeeAllBranches())
+                    <td class="small">{{ $quotation->branch?->name ?? '—' }}</td>
+                    @endif
                     <td class="text-end">
                         <div class="d-flex justify-content-end gap-1">
                             <a href="{{ route('quotations.show', $quotation) }}" class="btn btn-sm btn-outline-success" title="View"><i class="bi bi-eye"></i></a>
                             <a href="{{ route('quotations.edit', $quotation) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
                             <a href="{{ route('quotations.print', $quotation) }}" class="btn btn-sm btn-outline-secondary" title="Print" target="_blank"><i class="bi bi-printer"></i></a>
+                            <button type="button" class="btn btn-sm btn-outline-info btn-prospector" data-id="{{ $quotation->id }}" data-name="{{ $quotation->quotation_number }}" title="Move to Prospectors"><i class="bi bi-person-lines-fill"></i></button>
+                            @if($quotation->customer_id)
+                            <a href="{{ route('customers.show', $quotation->customer_id) }}" class="btn btn-sm btn-success text-white" title="Converted Client (Convertors)"><i class="bi bi-person-check-fill"></i></a>
+                            @else
+                            <button type="button" class="btn btn-sm btn-outline-success btn-convert-client" data-id="{{ $quotation->id }}" data-name="{{ $quotation->quotation_number }}" title="Convert to Client (Convertors)"><i class="bi bi-person-check"></i></button>
+                            @endif
                             <button class="btn btn-sm btn-outline-danger btn-delete" data-id="{{ $quotation->id }}" data-name="{{ $quotation->quotation_number }}" title="Delete"><i class="bi bi-trash"></i></button>
                         </div>
                     </td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="11" class="text-center py-5">
+                    <td colspan="{{ auth()->user()->canSeeAllBranches() ? 12 : 11 }}" class="text-center py-5">
                         <i class="bi bi-file-text fs-1 text-muted d-block mb-2"></i>
                         <span class="text-muted">No quotations yet. <a href="{{ route('quotations.create') }}">Add your first quotation</a>.</span>
                     </td>
@@ -151,8 +163,19 @@
                 <div class="modal-body p-4">
                     <div class="alert alert-info small py-2 mb-3">
                         <i class="bi bi-info-circle me-1"></i>
-                        Upload a <strong>.csv</strong> file (saved from Excel). Selecting a file will automatically upload and import your quotations.
+                        Upload a <strong>.csv</strong> file (saved from Excel). You can enter your own <strong>Quotation Number</strong> and <strong>Branch</strong> in the CSV, or leave them blank to auto-assign.
                     </div>
+                    @if(auth()->user()->canSeeAllBranches() && !empty($branches) && $branches->isNotEmpty())
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Default Branch (for rows without Branch column)</label>
+                        <select name="branch_id" class="form-select form-select-sm">
+                            <option value="">-- Select Branch (Optional) --</option>
+                            @foreach($branches as $b)
+                                <option value="{{ $b->id }}">{{ $b->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @endif
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Choose Excel / CSV File <span class="text-danger">*</span></label>
                         <input type="file" name="import_file" id="quotationImportFileInput" accept=".csv,text/csv" class="form-control" required>
@@ -169,6 +192,38 @@
                     <button type="submit" class="btn btn-success btn-sm px-3 fw-semibold" id="importQuotationsSubmitBtn">
                         <i class="bi bi-upload me-1"></i>Upload & Import
                     </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{-- Move to Prospectors Modal --}}
+<div class="modal fade" id="prospectorModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <form id="prospector-form" method="POST">@csrf
+                <div class="modal-header"><h5 class="modal-title text-info"><i class="bi bi-person-lines-fill me-1"></i>Move to Prospectors</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body"><p class="text-muted small mb-0">Move quotation <strong id="prospector-name"></strong> to <strong>Prospectors</strong>?</p></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-info btn-sm text-white">Move to Prospectors</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{-- Convert to Client (Convertors) Modal --}}
+<div class="modal fade" id="convertClientModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <form id="convert-client-form" method="POST">@csrf
+                <div class="modal-header"><h5 class="modal-title text-success"><i class="bi bi-person-check-fill me-1"></i>Convertors</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body"><p class="text-muted small mb-0">Convert quotation <strong id="convert-client-name"></strong> to <strong>Client (Convertors)</strong>?</p></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success btn-sm">Convert to Client</button>
                 </div>
             </form>
         </div>
@@ -194,6 +249,20 @@
 
 @push('scripts')
 <script>
+document.querySelectorAll('.btn-prospector').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.getElementById('prospector-name').textContent = this.dataset.name;
+        document.getElementById('prospector-form').action = `/quotations/${this.dataset.id}/prospector`;
+        new bootstrap.Modal(document.getElementById('prospectorModal')).show();
+    });
+});
+document.querySelectorAll('.btn-convert-client').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.getElementById('convert-client-name').textContent = this.dataset.name;
+        document.getElementById('convert-client-form').action = `/quotations/${this.dataset.id}/convert`;
+        new bootstrap.Modal(document.getElementById('convertClientModal')).show();
+    });
+});
 document.querySelectorAll('.btn-delete').forEach(btn => {
     btn.addEventListener('click', function() {
         document.getElementById('delete-name').textContent = this.dataset.name;

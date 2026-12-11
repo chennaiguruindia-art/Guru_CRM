@@ -6,9 +6,10 @@
         ?? \App\Models\Lead::CHANNEL_LISTS['cold_call'][0];
 
     [$pageSubtitle, $pageIcon] = match ($channel) {
-        'promotion_email' => ['Every promotional mail or call sent from this list is filed as a Visit.', 'bi-envelope'],
-        'existing_client' => ['Visits to Clients that are already in the system.', 'bi-person-check'],
-        default            => ['Every visit logged from this list, whatever its channel.', 'bi-telephone'],
+        'promotion_email'    => ['Every promotional mail or call sent from this list is filed as a Visit.', 'bi-envelope'],
+        'existing_client'    => ['Visits to Clients that are already in the system.', 'bi-person-check'],
+        'prospective_detail' => ['Prospectors moved from Cold Calls for follow-up and conversion.', 'bi-person-lines-fill'],
+        default              => ['Every visit logged from this list, whatever its channel.', 'bi-telephone'],
     };
 
     // Null-safe: the view is also reachable outside a routed request.
@@ -131,6 +132,7 @@
                         <th>Service Interest</th>
                         <th>Status</th>
                         <th>Employee</th>
+                        <th>Remarks</th>
                         <th>Follow-up</th>
                         <th class="text-end">Actions</th>
                     @endif
@@ -177,6 +179,9 @@
                         </td>
                         <td class="small">{{ $lead->city ?: ($lead->state ?: '—') }}</td>
                         <td class="small">{{ $lead->employee_name ?: ($lead->assignedTo?->name ?? '—') }}</td>
+                        <td class="small text-muted text-truncate" style="max-width: 220px;" title="{{ $lead->remarks }}">
+                            {{ $lead->remarks ? Str::limit($lead->remarks, 40) : '—' }}
+                        </td>
                         <td class="small {{ $lead->follow_up_date && $lead->follow_up_date->isPast() ? 'text-danger fw-semibold' : '' }}">
                             {{ $lead->follow_up_date ? $lead->follow_up_date->format('d M Y') : '—' }}
                         </td>
@@ -226,6 +231,9 @@
                             <span class="badge badge-status {{ $lead->status_badge_class }}">{{ $lead->status }}</span>
                         </td>
                         <td class="small">{{ $lead->employee_name ?: ($lead->assignedTo?->name ?? '—') }}</td>
+                        <td class="small text-muted text-truncate" style="max-width: 220px;" title="{{ $lead->remarks }}">
+                            {{ $lead->remarks ? Str::limit($lead->remarks, 40) : '—' }}
+                        </td>
                         <td class="small {{ $lead->follow_up_date && $lead->follow_up_date->isPast() ? 'text-danger fw-semibold' : '' }}">
                             {{ $lead->follow_up_date ? $lead->follow_up_date->format('d M Y') : '—' }}
                         </td>
@@ -300,6 +308,25 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-check2-circle me-1"></i>Convert Now</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{-- Move to Prospectors Modal --}}
+<div class="modal fade" id="prospectiveModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <form id="prospective-form" method="POST">
+                @csrf
+                <div class="modal-header"><h5 class="modal-title fw-semibold text-info"><i class="bi bi-person-lines-fill me-2"></i>Prospectors</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    <p class="text-muted small mb-0">Move <strong id="prospective-lead-name"></strong> from Cold Calls to <strong>Prospectors</strong>?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-info btn-sm text-white"><i class="bi bi-arrow-right-circle me-1"></i>Move</button>
                 </div>
             </form>
         </div>
@@ -384,6 +411,14 @@ function bindVisitRowButtons() {
             }
 
             new bootstrap.Modal(document.getElementById('convertModal')).show();
+        });
+    });
+
+    document.querySelectorAll('.btn-prospective').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.getElementById('prospective-lead-name').textContent = this.dataset.name;
+            document.getElementById('prospective-form').action = `/leads/${this.dataset.id}/prospective`;
+            new bootstrap.Modal(document.getElementById('prospectiveModal')).show();
         });
     });
 

@@ -556,6 +556,32 @@ class PortalController extends Controller
     }
 
     /**
+     * Download a specific month's payslip as a PDF file.
+     */
+    public function downloadPayslip(Request $request, string $month)
+    {
+        $user = $request->user();
+        $employee = $user->employee ?? Employee::with('branch')->where('user_id', $user->id)->first();
+
+        if (! $employee) {
+            abort(404, 'Employee record not found.');
+        }
+
+        $payslip = $this->getPayslipForMonth($employee, $month);
+        if (! $payslip) {
+            abort(404, 'Payslip could not be generated for ' . $month);
+        }
+
+        $safeCode = preg_replace('/[^A-Za-z0-9_-]/', '_', $employee->employee_code ?: $employee->name);
+        $filename = "Payslip_{$safeCode}_{$payslip->salary_month}.pdf";
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('portal.payslip-pdf', compact('employee', 'payslip'))
+            ->setPaper('a4', 'portrait');
+
+        return $pdf->download($filename);
+    }
+
+    /**
      * Helper to retrieve or automatically generate a complete payslip for a given month.
      * Implements:
      * 1. Prorated days for mid-month joinees (effective from joining date to end of month)

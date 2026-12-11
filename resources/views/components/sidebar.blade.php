@@ -89,9 +89,10 @@
                     ['Operation Team Visit', 'bi-person-workspace', 'client_visits.index', ['client_visits*'], 'leads.existing_client'],
                     ['Client', 'bi-people', 'customers.index', ['customers*'], 'customers.view'],
                 ]],
-                ['label' => 'Sales & Projects', 'key' => 'sales_projects', 'icon' => 'bi-briefcase-fill', 'active' => ['estimations*', 'quotations*', 'projects*', 'work-orders*'], 'items' => [
+                ['label' => 'Sales & Projects', 'key' => 'sales_projects', 'icon' => 'bi-briefcase-fill', 'active' => ['estimations*', 'quotations*', 'prospective_details*', 'projects*', 'work-orders*'], 'items' => [
                     ['Cost Estimations', 'bi-calculator', 'estimations.index', ['estimations*'], 'estimations.view'],
                     ['Quotations', 'bi-file-earmark-text', 'quotations.index', ['quotations*'], 'quotations.view'],
+                    ['Prospectors', 'bi-person-lines-fill', 'prospective_details.index', ['prospective_details*'], 'leads.view'],
                     ['Projects', 'bi-kanban', 'projects.index', ['projects*'], 'projects.view'],
                     ['Work Orders', 'bi-card-checklist', 'work-orders.index', ['work-orders*'], 'work_orders.view'],
                 ]],

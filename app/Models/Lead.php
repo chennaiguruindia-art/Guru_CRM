@@ -21,9 +21,10 @@ class Lead extends Model
      * lands there, and its list shows every Visit regardless of source.
      */
     public const CHANNELS = [
-        'cold_call'       => 'Cold Call',
-        'promotion_email' => 'Promotion Email',
-        'existing_client' => 'Existing Client',
+        'cold_call'          => 'Cold Call',
+        'promotion_email'    => 'Promotion Email',
+        'existing_client'    => 'Existing Client',
+        'prospective_detail' => 'Prospectors',
     ];
 
     /** Source stamped when a Visit is created without a known channel. */
@@ -37,9 +38,10 @@ class Lead extends Model
      * list their own permission would refuse.
      */
     public const CHANNEL_LISTS = [
-        'cold_call'       => ['Cold Calls / Direct Call', 'cold_calls.index', 'leads.view'],
-        'promotion_email' => ['Promotion Email / Call', 'promotion_emails.index', 'leads.promotion'],
-        'existing_client' => ['Operation Team Visit', 'client_visits.index', 'leads.existing_client'],
+        'cold_call'          => ['Cold Calls / Direct Call', 'cold_calls.index', 'leads.view'],
+        'promotion_email'    => ['Promotion Email / Call', 'promotion_emails.index', 'leads.promotion'],
+        'existing_client'    => ['Operation Team Visit', 'client_visits.index', 'leads.existing_client'],
+        'prospective_detail' => ['Prospectors', 'prospective_details.index', 'leads.view'],
     ];
 
     /** Engagement type — decides what conversion creates. */

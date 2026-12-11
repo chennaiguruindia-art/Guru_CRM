@@ -55,6 +55,14 @@ class LeadController extends Controller
     }
 
     /**
+     * Prospective Detail — qualified prospects moved from Cold Calls.
+     */
+    public function prospectiveDetails(Request $request): View|JsonResponse|StreamedResponse
+    {
+        return $this->listing($request, 'prospective_detail', Lead::CHANNELS['prospective_detail']);
+    }
+
+    /**
      * @param  string       $channel       Sidebar key: drives the heading and the Add button.
      * @param  string|null  $sourceFilter  null lists every Visit regardless of channel.
      */
@@ -760,6 +768,44 @@ class LeadController extends Controller
         }
 
         return redirect()->route('customers.show', $result['customer'])->with('success', 'Visit successfully converted to Client!');
+    }
+
+    /**
+     * Move a Visit (e.g. from Cold Calls) into Prospective Detail.
+     */
+    public function moveToProspective(Request $request, Lead $lead): RedirectResponse|JsonResponse
+    {
+        abort_unless(
+            $request->user()?->can('leads.edit')
+            || $request->user()?->can('leads.convert')
+            || $request->user()?->hasAnyRole(['super-admin', 'admin']),
+            403
+        );
+
+        $updateData = [
+            'source' => Lead::CHANNELS['prospective_detail'],
+        ];
+        if ($lead->status === 'New') {
+            $updateData['status'] = 'Qualified';
+        }
+        $lead->update($updateData);
+
+        LeadActivity::create([
+            'lead_id' => $lead->id,
+            'user_id' => auth()->id(),
+            'activity_type' => 'Status Change',
+            'notes' => 'Moved to Prospectors.',
+        ]);
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Moved to Prospectors successfully',
+                'data' => $lead->fresh(),
+            ]);
+        }
+
+        return redirect()->route('prospective_details.index')->with('success', 'Moved to Prospectors successfully!');
     }
 
     public function reject(Request $request, Lead $lead): RedirectResponse|JsonResponse

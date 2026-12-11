@@ -70,6 +70,11 @@
 </head>
 <body>
     <div class="container no-print py-3 text-center">
+        @if(request()->routeIs('portal.payslip.show'))
+        <a href="{{ route('portal.payslip.download', $payslip->salary_month) }}" class="btn btn-primary px-4 py-2 fw-semibold shadow-sm me-2">
+            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Download PDF
+        </a>
+        @endif
         <button onclick="window.print()" class="btn btn-success px-4 py-2 fw-semibold shadow-sm me-2">
             <i class="bi bi-printer-fill me-1"></i>Print Payslip / Save as PDF
         </button>

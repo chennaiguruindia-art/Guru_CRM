@@ -56,10 +56,10 @@
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label small fw-semibold text-secondary">Contact</label>
+                            <label class="form-label small fw-semibold text-secondary">Contact <span class="text-danger">*</span></label>
                             <input type="text" name="contact" id="contactInput"
                                    class="form-control @error('contact') is-invalid @enderror"
-                                   value="{{ old('contact') }}" placeholder="Phone / Contact number">
+                                   value="{{ old('contact') }}" placeholder="Phone / Contact number" required>
                             @error('contact') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
 
@@ -135,8 +135,8 @@
                     <div class="mb-0">
                         <label class="form-label small fw-semibold text-secondary">Status <span class="text-danger">*</span></label>
                         <select name="status" class="form-select @error('status') is-invalid @enderror" required>
-                            @foreach(['Draft', 'Pending', 'Sent', 'Under Review', 'Approved', 'Rejected', 'Expired'] as $s)
-                                <option value="{{ $s }}" @selected(old('status', 'Draft') === $s)>{{ $s }}</option>
+                            @foreach(['Sent', 'Under Review', 'Approved', 'Rejected'] as $s)
+                                <option value="{{ $s }}" @selected(old('status', 'Sent') === $s)>{{ $s }}</option>
                             @endforeach
                         </select>
                         @error('status') <div class="invalid-feedback">{{ $message }}</div> @enderror

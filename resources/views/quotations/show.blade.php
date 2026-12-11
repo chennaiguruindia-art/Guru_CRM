@@ -16,7 +16,7 @@
         <form method="POST" action="{{ route('quotations.status', $quotation) }}" class="d-inline">
             @csrf @method('PATCH')
             <select name="status" class="form-select form-select-sm d-inline w-auto" onchange="this.form.submit()" title="Update Status">
-                @foreach(['Draft', 'Pending', 'Sent', 'Under Review', 'Approved', 'Rejected', 'Expired'] as $s)
+                @foreach(['Sent', 'Under Review', 'Approved', 'Rejected'] as $s)
                     <option value="{{ $s }}" @selected($quotation->status === $s)>{{ $s }}</option>
                 @endforeach
             </select>

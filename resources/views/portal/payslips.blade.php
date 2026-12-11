@@ -124,6 +124,9 @@
         <a href="{{ route('portal.payslip.show', $currentPayslip->salary_month) }}" target="_blank" class="btn btn-outline-secondary btn-sm">
             <i class="bi bi-box-arrow-up-right me-1"></i>Full Screen View
         </a>
+        <a href="{{ route('portal.payslip.download', $currentPayslip->salary_month) }}" class="btn btn-primary btn-sm shadow-sm">
+            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Download PDF
+        </a>
         <button onclick="window.print()" class="btn btn-success btn-sm shadow-sm">
             <i class="bi bi-printer-fill me-1"></i>Print / Save PDF
         </button>
@@ -335,7 +338,10 @@
                     &middot; <span class="badge bg-success-subtle text-success border">Paid &middot; Official Locked</span>
                     @endif
                 </div>
-                <div>
+                <div class="d-flex align-items-center gap-2">
+                    <a href="{{ route('portal.payslip.download', $currentPayslip->salary_month) }}" class="btn btn-sm btn-primary">
+                        <i class="bi bi-file-earmark-pdf-fill me-1"></i>Download PDF
+                    </a>
                     <button onclick="window.print()" class="btn btn-sm btn-outline-dark">
                         <i class="bi bi-printer me-1"></i>Print Payslip
                     </button>

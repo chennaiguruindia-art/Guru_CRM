@@ -25,13 +25,22 @@
                 <div class="card-body p-4">
                     <div class="row g-3">
                         <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Quotation Number</label>
+                            <input type="text" name="quotation_number"
+                                   class="form-control @error('quotation_number') is-invalid @enderror"
+                                   value="{{ old('quotation_number', $nextQuotationNumber ?? '') }}"
+                                   placeholder="e.g. QT-2026-0001">
+                            @error('quotation_number') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+
+                        <div class="col-md-6">
                             <label class="form-label small fw-semibold text-secondary">Date <span class="text-danger">*</span></label>
                             <input type="date" name="date" class="form-control @error('date') is-invalid @enderror"
                                    value="{{ old('date', now('Asia/Kolkata')->format('Y-m-d')) }}" required>
                             @error('date') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="col-md-12">
                             <label class="form-label small fw-semibold text-secondary">Select Existing Client (Optional)</label>
                             <select name="customer_id" id="existingCustomerSelect" class="form-select">
                                 <option value="">— Type Manually Below —</option>

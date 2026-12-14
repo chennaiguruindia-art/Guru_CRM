@@ -61,6 +61,8 @@ class QuotationController extends Controller
             ]);
         }
 
+        session(['quotations_return_url' => $request->fullUrl()]);
+
         $branches = $user && $user->canSeeAllBranches()
             ? Branch::where('status', 'active')->orderBy('name')->get()
             : collect();
@@ -77,8 +79,9 @@ class QuotationController extends Controller
             $customerQuery->where('branch_id', $user->branchId());
         }
         $customers = $customerQuery->get();
+        $nextQuotationNumber = Quotation::generateNumber();
 
-        return view('quotations.create', compact('customers', 'customerId'));
+        return view('quotations.create', compact('customers', 'customerId', 'nextQuotationNumber'));
     }
 
     public function store(QuotationRequest $request): RedirectResponse|JsonResponse
@@ -143,7 +146,7 @@ class QuotationController extends Controller
             }
 
             $quotation = Quotation::create([
-                'quotation_number' => Quotation::generateNumber(),
+                'quotation_number' => ! empty($validated['quotation_number']) ? trim($validated['quotation_number']) : Quotation::generateNumber(),
                 'customer_id' => $customer?->id,
                 'client_name' => $clientName,
                 'client_address' => $clientAddress,
@@ -196,7 +199,8 @@ class QuotationController extends Controller
     {
         $this->authorizeBranchAccess($request, $quotation);
         $quotation->load(['customer', 'salesPerson', 'items', 'branch']);
-        return view('quotations.show', compact('quotation'));
+        $returnUrl = $this->resolveReturnUrl($request);
+        return view('quotations.show', compact('quotation', 'returnUrl'));
     }
 
     public function edit(Request $request, Quotation $quotation): View
@@ -208,7 +212,8 @@ class QuotationController extends Controller
             $customerQuery->where('branch_id', $user->branchId());
         }
         $customers = $customerQuery->get();
-        return view('quotations.edit', compact('quotation', 'customers'));
+        $returnUrl = $this->resolveReturnUrl($request);
+        return view('quotations.edit', compact('quotation', 'customers', 'returnUrl'));
     }
 
     public function update(QuotationRequest $request, Quotation $quotation): RedirectResponse|JsonResponse
@@ -226,6 +231,7 @@ class QuotationController extends Controller
             : 0.0;
 
         $quotation->update([
+            'quotation_number' => ! empty($validated['quotation_number']) ? trim($validated['quotation_number']) : $quotation->quotation_number,
             'customer_id' => $customer?->id,
             'date' => $validated['date'],
             'client_name' => $validated['client_name'] ?? $customer?->name,
@@ -253,7 +259,7 @@ class QuotationController extends Controller
             ]);
         }
 
-        return redirect()->route('quotations.show', $quotation)->with('success', 'Quotation updated successfully!');
+        return redirect($this->resolveReturnUrl($request))->with('success', 'Quotation updated successfully!');
     }
 
     public function print(Request $request, Quotation $quotation): View
@@ -389,7 +395,7 @@ class QuotationController extends Controller
             ]);
         }
 
-        return redirect()->route('quotations.index')->with('success', 'Quotation removed successfully.');
+        return redirect($this->resolveReturnUrl($request))->with('success', 'Quotation removed successfully.');
     }
 
     /**
@@ -632,5 +638,23 @@ class QuotationController extends Controller
         if ($user && ! $user->canSeeAllBranches() && (int) $quotation->branch_id !== (int) $user->branchId()) {
             abort(403, 'Unauthorized access to quotation in another branch.');
         }
+    }
+
+    /**
+     * Resolve a safe return URL back to the quotations list (preserving pagination & filters).
+     */
+    private function resolveReturnUrl(Request $request): string
+    {
+        $candidate = $request->input('return_url') ?: session('quotations_return_url');
+        if (is_string($candidate) && $candidate !== '') {
+            $parsed = parse_url($candidate);
+            $path = $parsed['path'] ?? '';
+            $host = $parsed['host'] ?? null;
+            if (str_starts_with($path, '/quotations') && ($host === null || strcasecmp($host, $request->getHost()) === 0)) {
+                return $candidate;
+            }
+        }
+
+        return route('quotations.index');
     }
 }

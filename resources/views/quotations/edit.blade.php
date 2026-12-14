@@ -6,16 +6,17 @@
     <div>
         <h4 class="fw-bold mb-0 text-dark"><i class="bi bi-pencil-square text-warning me-2"></i>Edit {{ $quotation->quotation_number }}</h4>
         <nav aria-label="breadcrumb"><ol class="breadcrumb small mb-0">
-            <li class="breadcrumb-item"><a href="{{ route('quotations.index') }}" class="text-success text-decoration-none">Quotations</a></li>
+            <li class="breadcrumb-item"><a href="{{ old('return_url', $returnUrl ?? route('quotations.index')) }}" class="text-success text-decoration-none">Quotations</a></li>
             <li class="breadcrumb-item active">Edit</li>
         </ol></nav>
     </div>
-    <a href="{{ route('quotations.show', $quotation) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back</a>
+    <a href="{{ old('return_url', $returnUrl ?? route('quotations.index')) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back</a>
 </div>
 
 <form method="POST" action="{{ route('quotations.update', $quotation) }}">
     @csrf
     @method('PUT')
+    <input type="hidden" name="return_url" value="{{ old('return_url', $returnUrl ?? route('quotations.index')) }}">
     <div class="row g-4">
         <div class="col-12 col-lg-7">
             <div class="card border-0 shadow-sm h-100">
@@ -25,13 +26,21 @@
                 <div class="card-body p-4">
                     <div class="row g-3">
                         <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Quotation Number <span class="text-danger">*</span></label>
+                            <input type="text" name="quotation_number"
+                                   class="form-control @error('quotation_number') is-invalid @enderror"
+                                   value="{{ old('quotation_number', $quotation->quotation_number) }}" required>
+                            @error('quotation_number') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+
+                        <div class="col-md-6">
                             <label class="form-label small fw-semibold text-secondary">Date <span class="text-danger">*</span></label>
                             <input type="date" name="date" class="form-control @error('date') is-invalid @enderror"
                                    value="{{ old('date', $quotation->date?->format('Y-m-d')) }}" required>
                             @error('date') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="col-md-12">
                             <label class="form-label small fw-semibold text-secondary">Linked Client (Optional)</label>
                             <select name="customer_id" id="existingCustomerSelect" class="form-select">
                                 <option value="">— Manual Client Entry —</option>
@@ -144,7 +153,7 @@
                 <button type="submit" class="btn btn-warning py-2 fw-semibold text-dark shadow-sm">
                     <i class="bi bi-check2 me-1"></i>Update Quotation
                 </button>
-                <a href="{{ route('quotations.show', $quotation) }}" class="btn btn-outline-secondary">Cancel</a>
+                <a href="{{ old('return_url', $returnUrl ?? route('quotations.index')) }}" class="btn btn-outline-secondary">Cancel</a>
             </div>
         </div>
     </div>

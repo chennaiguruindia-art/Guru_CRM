@@ -6,13 +6,12 @@
     <div>
         <h4 class="fw-bold mb-0 text-dark"><i class="bi bi-file-text-fill text-success me-2"></i>{{ $quotation->quotation_number }}</h4>
         <nav aria-label="breadcrumb"><ol class="breadcrumb small mb-0">
-            <li class="breadcrumb-item"><a href="{{ route('quotations.index') }}" class="text-success text-decoration-none">Quotations</a></li>
+            <li class="breadcrumb-item"><a href="{{ $returnUrl ?? route('quotations.index') }}" class="text-success text-decoration-none">Quotations</a></li>
             <li class="breadcrumb-item active">{{ $quotation->quotation_number }}</li>
         </ol></nav>
     </div>
     <div class="d-flex gap-2 flex-wrap">
-        <a href="{{ route('quotations.edit', $quotation) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
-        <a href="{{ route('quotations.print', $quotation) }}" class="btn btn-outline-secondary btn-sm" target="_blank"><i class="bi bi-printer me-1"></i>Print / PDF</a>
+        <a href="{{ route('quotations.edit', ['quotation' => $quotation, 'return_url' => $returnUrl ?? route('quotations.index')]) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
         <form method="POST" action="{{ route('quotations.status', $quotation) }}" class="d-inline">
             @csrf @method('PATCH')
             <select name="status" class="form-select form-select-sm d-inline w-auto" onchange="this.form.submit()" title="Update Status">
@@ -21,7 +20,7 @@
                 @endforeach
             </select>
         </form>
-        <a href="{{ route('quotations.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back</a>
+        <a href="{{ $returnUrl ?? route('quotations.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back</a>
     </div>
 </div>
 

@@ -82,7 +82,7 @@
                 @forelse($quotations as $quotation)
                 <tr>
                     <td>
-                        <a href="{{ route('quotations.show', $quotation) }}" class="fw-semibold text-success text-decoration-none">
+                        <a href="{{ route('quotations.show', ['quotation' => $quotation, 'return_url' => request()->fullUrl()]) }}" class="fw-semibold text-success text-decoration-none">
                             {{ $quotation->quotation_number }}
                         </a>
                     </td>
@@ -119,9 +119,8 @@
                     @endif
                     <td class="text-end">
                         <div class="d-flex justify-content-end gap-1">
-                            <a href="{{ route('quotations.show', $quotation) }}" class="btn btn-sm btn-outline-success" title="View"><i class="bi bi-eye"></i></a>
-                            <a href="{{ route('quotations.edit', $quotation) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
-                            <a href="{{ route('quotations.print', $quotation) }}" class="btn btn-sm btn-outline-secondary" title="Print" target="_blank"><i class="bi bi-printer"></i></a>
+                            <a href="{{ route('quotations.show', ['quotation' => $quotation, 'return_url' => request()->fullUrl()]) }}" class="btn btn-sm btn-outline-success" title="View"><i class="bi bi-eye"></i></a>
+                            <a href="{{ route('quotations.edit', ['quotation' => $quotation, 'return_url' => request()->fullUrl()]) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
                             <button type="button" class="btn btn-sm btn-outline-info btn-prospector" data-id="{{ $quotation->id }}" data-name="{{ $quotation->quotation_number }}" title="Move to Prospectors"><i class="bi bi-person-lines-fill"></i></button>
                             @if($quotation->customer_id)
                             <a href="{{ route('customers.show', $quotation->customer_id) }}" class="btn btn-sm btn-success text-white" title="Converted Client (Convertors)"><i class="bi bi-person-check-fill"></i></a>

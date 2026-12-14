@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class QuotationRequest extends FormRequest
 {
@@ -68,7 +69,11 @@ class QuotationRequest extends FormRequest
 
     public function rules(): array
     {
+        $quotationParam = $this->route('quotation');
+        $quotationId = is_object($quotationParam) ? $quotationParam->id : $quotationParam;
+
         return [
+            'quotation_number' => ['nullable', 'string', 'max:50', Rule::unique('quotations', 'quotation_number')->ignore($quotationId)],
             'customer_id' => ['nullable', 'exists:customers,id'],
             'date' => ['required', 'date'],
             'client_name' => ['required_without:customer_id', 'nullable', 'string', 'max:255'],

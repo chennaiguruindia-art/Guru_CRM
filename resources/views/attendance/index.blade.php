@@ -112,6 +112,7 @@
                                     <option value="Half-Day" {{ request('status') == 'Half-Day' ? 'selected' : '' }}>Half-Day</option>
                                     <option value="Absent" {{ request('status') == 'Absent' ? 'selected' : '' }}>Absent</option>
                                     <option value="Leave" {{ request('status') == 'Leave' ? 'selected' : '' }}>Leave</option>
+                                    <option value="Week Off" {{ request('status') == 'Week Off' ? 'selected' : '' }}>Week Off</option>
                                 </select>
                             </div>
 
@@ -221,10 +222,17 @@
                 </div>
             </div>
             <div class="col-6 col-md-3">
+                @if($isSunday ?? false)
+                <div class="p-2 px-3 rounded-3 bg-light border d-flex align-items-center justify-content-between">
+                    <span class="small text-muted"><i class="bi bi-calendar-week text-primary me-1"></i>Week Off</span>
+                    <span class="fw-bold text-primary">{{ $weekOffCount ?? 0 }}</span>
+                </div>
+                @else
                 <div class="p-2 px-3 rounded-3 bg-light border d-flex align-items-center justify-content-between">
                     <span class="small text-muted"><i class="bi bi-dash-circle text-secondary me-1"></i>Not Marked</span>
                     <span class="fw-bold text-secondary">{{ max(0, $employees->count() - ($presentCount + $halfDayCount + $absentCount + $leaveCount)) }}</span>
                 </div>
+                @endif
             </div>
         </div>
 
@@ -247,7 +255,8 @@
                         $att = $attendances->get($emp->id);
                         $hasIn = $att && !empty($att->check_in);
                         $hasOut = $att && !empty($att->check_out);
-                        $status = $att ? $att->status : 'Absent';
+                        $defaultStatus = ($isSunday ?? false) ? 'Week Off' : 'Absent';
+                        $status = $att ? $att->status : $defaultStatus;
 
                         // Data payload for modal view
                         $payload = [
@@ -320,6 +329,10 @@
                             @elseif($status === 'Leave')
                                 <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-3 py-1 rounded-pill fw-semibold">
                                     <i class="bi bi-calendar-minus me-1"></i>Leave
+                                </span>
+                            @elseif($status === 'Week Off')
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1 rounded-pill fw-semibold">
+                                    <i class="bi bi-calendar-week me-1"></i>Week Off
                                 </span>
                             @else
                                 <span class="text-muted fw-normal" style="font-size: 0.9rem;">
@@ -694,6 +707,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 statusEl.innerHTML = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 rounded-pill"><i class="bi bi-x-circle-fill me-1"></i>Absent</span>';
             } else if (data.status === 'Leave') {
                 statusEl.innerHTML = '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 rounded-pill"><i class="bi bi-calendar-minus me-1"></i>Leave</span>';
+            } else if (data.status === 'Week Off') {
+                statusEl.innerHTML = '<span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 rounded-pill"><i class="bi bi-calendar-week me-1"></i>Week Off</span>';
             } else {
                 statusEl.innerHTML = '<span class="badge bg-secondary-subtle text-secondary border px-2 py-1 rounded-pill">Pending</span>';
             }
@@ -795,7 +810,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             // Populate Admin override form
             document.getElementById('editEmpId').value = data.id;
-            document.getElementById('editStatus').value = data.status === 'Not Marked' ? 'Present' : data.status;
+            document.getElementById('editStatus').value = (data.status === 'Not Marked' || data.status === 'Week Off') ? 'Present' : data.status;
             document.getElementById('editInTime').value = data.check_in_time || '';
             document.getElementById('editOutTime').value = data.check_out_time || '';
 

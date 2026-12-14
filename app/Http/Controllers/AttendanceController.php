@@ -46,6 +46,7 @@ class AttendanceController extends Controller
         $prevDate = $carbonDate->copy()->subDay()->toDateString();
         $nextDate = $carbonDate->copy()->addDay()->toDateString();
         $canGoNext = $carbonDate->lt($todayCarbon);
+        $isSunday = $carbonDate->isSunday();
         $formattedDate = $carbonDate->format('d M Y');
 
         $employeeQuery = Employee::with('branch')->where('status', 'active');
@@ -101,10 +102,13 @@ class AttendanceController extends Controller
 
         // Filter by attendance status if requested
         if (! empty($statusFilter)) {
-            $employees = $employees->filter(function ($emp) use ($attendances, $statusFilter) {
+            $employees = $employees->filter(function ($emp) use ($attendances, $statusFilter, $isSunday) {
                 $att = $attendances->get($emp->id);
+                if (strcasecmp($statusFilter, 'Week Off') === 0) {
+                    return ($isSunday && $att === null) || ($att && strcasecmp($att->status, 'Week Off') === 0);
+                }
                 if (strcasecmp($statusFilter, 'Absent') === 0) {
-                    return $att === null || strcasecmp($att->status, 'Absent') === 0;
+                    return (! $isSunday && $att === null) || ($att && strcasecmp($att->status, 'Absent') === 0);
                 }
                 if ($statusFilter === 'Not Marked') {
                     return $att === null;
@@ -114,7 +118,8 @@ class AttendanceController extends Controller
         }
 
         $presentCount = $attendances->where('status', 'Present')->count();
-        $absentCount = $attendances->where('status', 'Absent')->count() + $unmarkedCount;
+        $absentCount = $attendances->where('status', 'Absent')->count() + ($isSunday ? 0 : $unmarkedCount);
+        $weekOffCount = $attendances->where('status', 'Week Off')->count() + ($isSunday ? $unmarkedCount : 0);
         $leaveCount = $attendances->where('status', 'Leave')->count();
         $halfDayCount = $attendances->where('status', 'Half-Day')->count();
 
@@ -143,8 +148,10 @@ class AttendanceController extends Controller
             'formattedDate',
             'presentCount',
             'absentCount',
+            'weekOffCount',
             'leaveCount',
             'halfDayCount',
+            'isSunday',
             'branches',
             'selectedBranchId',
             'departments',
@@ -204,7 +211,10 @@ class AttendanceController extends Controller
             'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
         ];
 
-        return response()->stream(function () use ($employees, $attendances, $date) {
+        $isSunday = Carbon::parse($date)->isSunday();
+        $defaultStatus = $isSunday ? 'Week Off' : 'Absent';
+
+        return response()->stream(function () use ($employees, $attendances, $date, $defaultStatus) {
             $handle = fopen('php://output', 'w');
             fputcsv($handle, [
                 'Date',
@@ -231,7 +241,7 @@ class AttendanceController extends Controller
                     $emp->name,
                     $emp->department ?? '-',
                     $emp->designation ?? '-',
-                    $att ? $att->status : 'Absent',
+                    $att ? $att->status : $defaultStatus,
                     $att && $att->check_in ? Carbon::parse($att->check_in)->format('H:i') : '-',
                     $att?->check_in_address ?? '-',
                     $att?->check_in_latitude ?? '-',

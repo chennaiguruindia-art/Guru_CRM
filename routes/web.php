@@ -245,6 +245,12 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
         ->name('hrm.payslips.destroy')->middleware('permission:' . $pickPermission('employees', 'delete'));
 
     $resourceWithPerms('employees', EmployeeController::class, 'employees');
+    Route::get('/old-employees', [EmployeeController::class, 'oldEmployees'])
+        ->name('employees.old')->middleware('role:super-admin');
+    Route::post('/employees/{employee}/disable', [EmployeeController::class, 'disable'])
+        ->name('employees.disable')->middleware('role:super-admin');
+    Route::post('/employees/{employee}/enable', [EmployeeController::class, 'enable'])
+        ->name('employees.enable')->middleware('role:super-admin');
     Route::get('/employees/{employee}/documents/{type}', [EmployeeController::class, 'downloadDocument'])
         ->name('employees.documents.download')->middleware('permission:' . $pickPermission('employees', 'view'));
     $resourceWithPerms('tasks', TaskController::class, 'tasks');

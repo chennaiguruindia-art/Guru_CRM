@@ -11,6 +11,7 @@ use App\Support\Phone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -19,7 +20,11 @@ class EmployeeController extends Controller
     public function index(Request $request): View|JsonResponse
     {
         $user = $request->user();
-        $query = Employee::with(['user', 'branch'])->latest();
+        $showDisabled = $user && $user->hasRole('super-admin') && $request->input('show') === 'disabled';
+
+        $query = $showDisabled
+            ? Employee::onlyTrashed()->with(['user' => fn ($q) => $q->withTrashed(), 'branch'])->latest('deleted_at')
+            : Employee::with(['user', 'branch'])->latest();
 
         // Branch Admin scoping: only sees employees of their own branch
         if ($user && ! $user->canSeeAllBranches()) {
@@ -55,7 +60,18 @@ class EmployeeController extends Controller
 
         $branches = $user && $user->canSeeAllBranches() ? Branch::where('status', 'active')->orderBy('name')->get() : collect();
 
-        return view('employees.index', compact('employees', 'branches'));
+        return view('employees.index', compact('employees', 'branches', 'showDisabled'));
+    }
+
+    /**
+     * Old Employees (disabled / soft-deleted) list — Super Admin only.
+     */
+    public function oldEmployees(Request $request): View|JsonResponse
+    {
+        abort_unless($request->user()?->hasRole('super-admin'), 403, 'Only Super Admin can view old employees.');
+        $request->merge(['show' => 'disabled']);
+
+        return $this->index($request);
     }
 
     public function create(Request $request): View
@@ -364,6 +380,94 @@ class EmployeeController extends Controller
         $employee->forceDelete();
 
         return redirect()->route('employees.index')->with('success', 'Employee deleted successfully!');
+    }
+
+    /**
+     * Disable (soft-delete) an employee and revoke their CRM / Portal / API access (Super Admin only).
+     */
+    public function disable(Request $request, Employee $employee): RedirectResponse
+    {
+        abort_unless($request->user()?->hasRole('super-admin'), 403, 'Only Super Admin can disable employees.');
+
+        $currentUserId = $request->user()->id;
+
+        DB::transaction(function () use ($employee, $currentUserId) {
+            $employee->update(['status' => 'inactive']);
+            $employee->delete();
+
+            $userQuery = User::query()->where(function ($q) use ($employee) {
+                if ($employee->user_id) {
+                    $q->orWhere('id', $employee->user_id);
+                }
+                if ($employee->employee_code) {
+                    $q->orWhere('username', $employee->employee_code);
+                }
+                if ($employee->email) {
+                    $q->orWhere('email', $employee->email);
+                }
+            });
+
+            $linkedUsers = $userQuery->get();
+            foreach ($linkedUsers as $linkedUser) {
+                if ((int) $linkedUser->id === (int) $currentUserId) {
+                    continue;
+                }
+                $linkedUser->tokens()->delete();
+                try {
+                    DB::table('sessions')->where('user_id', $linkedUser->id)->delete();
+                } catch (\Throwable) {
+                    // Sessions table may not be active in non-database session setups
+                }
+                $linkedUser->update(['status' => 'inactive']);
+                $linkedUser->delete();
+            }
+        });
+
+        AuditLogger::log('disable', 'employees', $employee->id);
+
+        return redirect()->route('employees.index')
+            ->with('success', "Employee {$employee->name} ({$employee->employee_code}) disabled and locked out of CRM.");
+    }
+
+    /**
+     * Re-enable (restore) a soft-deleted employee and their CRM access (Super Admin only).
+     * Sets joining_date to the date they are re-enabled.
+     */
+    public function enable(Request $request, int $employee): RedirectResponse
+    {
+        abort_unless($request->user()?->hasRole('super-admin'), 403, 'Only Super Admin can enable employees.');
+
+        $emp = Employee::onlyTrashed()->findOrFail($employee);
+        $rejoinDate = now('Asia/Kolkata')->toDateString();
+
+        DB::transaction(function () use ($emp, $rejoinDate) {
+            $emp->restore();
+            $emp->update([
+                'status' => 'active',
+                'joining_date' => $rejoinDate,
+            ]);
+
+            $linkedUsers = User::withTrashed()->where(function ($q) use ($emp) {
+                if ($emp->user_id) {
+                    $q->orWhere('id', $emp->user_id);
+                }
+                if ($emp->employee_code) {
+                    $q->orWhere('username', $emp->employee_code);
+                }
+            })->get();
+
+            foreach ($linkedUsers as $linkedUser) {
+                if ($linkedUser->trashed()) {
+                    $linkedUser->restore();
+                }
+                $linkedUser->update(['status' => 'active']);
+            }
+        });
+
+        AuditLogger::log('enable', 'employees', $emp->id, null, ['joining_date' => $rejoinDate]);
+
+        return redirect()->route('employees.old')
+            ->with('success', "Employee {$emp->name} ({$emp->employee_code}) re-enabled! New start date set to " . now('Asia/Kolkata')->format('d M Y') . '.');
     }
 
     /**

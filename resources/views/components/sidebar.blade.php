@@ -43,10 +43,11 @@
                     ['label' => null, 'icon' => null, 'active' => ['hrm.dashboard'], 'items' => [
                         ['HRM Overview', 'bi-speedometer2', 'hrm.dashboard', ['hrm.dashboard'], null],
                     ]],
-                    ['label' => 'Staff Management', 'key' => 'hrm_staff', 'icon' => 'bi-people-fill', 'active' => ['employees*'], 'items' => [
+                    ['label' => 'Staff Management', 'key' => 'hrm_staff', 'icon' => 'bi-people-fill', 'active' => ['employees*', 'old-employees*'], 'items' => array_values(array_filter([
                         ['All Employees', 'bi-person-badge', 'employees.index', ['employees.index', 'employees.show', 'employees.edit'], 'employees.view'],
                         ['Add New Employee', 'bi-person-plus', 'employees.create', ['employees.create'], 'employees.create'],
-                    ]],
+                        $isSuperAdmin ? ['Old Employees', 'bi-person-x', 'employees.old', ['employees.old'], null] : null,
+                    ]))],
                     ['label' => 'Attendance & Tracking', 'key' => 'hrm_attendance', 'icon' => 'bi-calendar-check-fill', 'active' => ['attendance*', 'hrm.report*', 'hrm.monthly_attendance*'], 'items' => [
                         ['Daily Attendance', 'bi-calendar-check', 'attendance.index', ['attendance.index'], 'attendance.view'],
                         ['Monthly Attendance Table', 'bi-calendar3-range', 'hrm.monthly_attendance', ['hrm.monthly_attendance*'], 'attendance.view'],

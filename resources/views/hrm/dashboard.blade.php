@@ -1,21 +1,180 @@
 @extends('layouts.app')
 @section('title', 'HRM Operations Dashboard')
 
+@push('styles')
+<style>
+    #hrm-dashboard .hrm-hero {
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.5rem;
+        padding: 1.4rem 1.5rem;
+        border: 1px solid #dcefe2;
+        border-radius: 18px;
+        background:
+            radial-gradient(circle at 90% 0%, rgba(34, 197, 94, .12), transparent 30%),
+            linear-gradient(120deg, #fff 0%, #f5fbf6 100%);
+    }
+    #hrm-dashboard .hrm-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: .4rem;
+        margin-bottom: .35rem;
+        color: #15803d;
+        font-size: .68rem;
+        font-weight: 800;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+    }
+    #hrm-dashboard .hrm-hero h1 {
+        margin: 0;
+        color: #14251a;
+        font-size: clamp(1.3rem, 2vw, 1.7rem);
+        font-weight: 750;
+        letter-spacing: -.04em;
+    }
+    #hrm-dashboard .hrm-hero-copy > .d-flex { flex-wrap: wrap; }
+    #hrm-dashboard .hrm-hero-copy > p {
+        margin: .4rem 0 0;
+        color: #64746a;
+        font-size: .82rem;
+    }
+    #hrm-dashboard .hrm-branch-badge {
+        border-radius: 999px;
+        font-size: .72rem;
+    }
+    #hrm-dashboard .hrm-hero-actions { position: relative; z-index: 1; }
+    #hrm-dashboard .hrm-hero-actions .btn {
+        min-height: 39px;
+        border-radius: 10px !important;
+        padding-inline: .85rem;
+    }
+    #hrm-dashboard .hrm-filter-card,
+    #hrm-dashboard .hrm-kpi-card,
+    #hrm-dashboard .hrm-live-card,
+    #hrm-dashboard .hrm-panel-card {
+        border: 1px solid #e6ece8 !important;
+        border-radius: 15px !important;
+        box-shadow: 0 3px 12px rgba(15, 23, 42, .04) !important;
+    }
+    #hrm-dashboard .hrm-filter-card .card-body { padding: 1rem 1.15rem; }
+    #hrm-dashboard .hrm-filter-heading {
+        display: flex;
+        align-items: center;
+        gap: .6rem;
+        margin-bottom: .7rem;
+        color: #33423a;
+        font-size: .82rem;
+        font-weight: 700;
+    }
+    #hrm-dashboard .hrm-filter-heading i {
+        width: 29px;
+        height: 29px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 9px;
+        color: #15803d;
+        background: #edf8f0;
+    }
+    #hrm-dashboard .hrm-filter-control {
+        min-height: 38px;
+        padding: .35rem .7rem;
+        border: 1px solid #e5ebe7 !important;
+        border-radius: 10px !important;
+        background: #f9fbf9 !important;
+    }
+    #hrm-dashboard .hrm-filter-control select { min-width: 130px; }
+    #hrm-dashboard .hrm-filter-control .form-select:focus { box-shadow: none; }
+    #hrm-dashboard .hrm-filter-card .input-group { max-width: 205px; }
+    #hrm-dashboard .hrm-filter-card .input-group-text,
+    #hrm-dashboard .hrm-filter-card .form-control {
+        min-height: 38px;
+        border-color: #e5ebe7;
+    }
+    #hrm-dashboard .hrm-filter-card .input-group-text { background: #f9fbf9 !important; }
+    #hrm-dashboard .hrm-filter-card .form-control { border-radius: 0 10px 10px 0; }
+    #hrm-dashboard .hrm-filter-status { margin-left: auto; }
+    #hrm-dashboard .hrm-kpi-card {
+        position: relative;
+        overflow: hidden;
+        min-height: 156px;
+        border-radius: 15px !important;
+        transition: transform .18s ease, box-shadow .18s ease;
+    }
+    #hrm-dashboard .hrm-kpi-card::before {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 4px;
+        background: var(--hrm-accent, #16a34a);
+        content: "";
+    }
+    #hrm-dashboard .hrm-kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 9px 22px rgba(15, 23, 42, .08) !important;
+    }
+    #hrm-dashboard .hrm-kpi-grid > div:nth-child(1) .hrm-kpi-card { --hrm-accent: #6366f1; }
+    #hrm-dashboard .hrm-kpi-grid > div:nth-child(2) .hrm-kpi-card { --hrm-accent: #16a34a; }
+    #hrm-dashboard .hrm-kpi-grid > div:nth-child(3) .hrm-kpi-card { --hrm-accent: #f59e0b; }
+    #hrm-dashboard .hrm-kpi-grid > div:nth-child(4) .hrm-kpi-card { --hrm-accent: #ef4444; }
+    #hrm-dashboard .hrm-kpi-card h3 { letter-spacing: -.04em !important; }
+    #hrm-dashboard .hrm-live-card { overflow: hidden; }
+    #hrm-dashboard .hrm-live-card > .card-header {
+        min-height: 70px;
+        padding: .85rem 1.15rem !important;
+    }
+    #hrm-dashboard .hrm-attendance-table { min-width: 820px; }
+    #hrm-dashboard .hrm-attendance-table thead th {
+        color: #718078 !important;
+        font-size: .69rem;
+        letter-spacing: .08em;
+        font-weight: 700 !important;
+    }
+    #hrm-dashboard .hrm-attendance-table tbody tr { transition: background .15s ease; }
+    #hrm-dashboard .hrm-attendance-table tbody tr:hover { background: #f8fbf8; }
+    #hrm-dashboard .hrm-panel-card { padding: 1.25rem !important; }
+    #hrm-dashboard .hrm-shortcut {
+        border: 1px solid #e7ece9 !important;
+        border-radius: 12px !important;
+        background: #f9fbf9 !important;
+        transition: transform .16s ease, border-color .16s ease, background .16s ease;
+    }
+    #hrm-dashboard .hrm-shortcut:hover {
+        transform: translateY(-2px);
+        border-color: #86efac !important;
+        background: #f0fdf4 !important;
+    }
+    @media (max-width: 767.98px) {
+        #hrm-dashboard .hrm-hero { align-items: flex-start; flex-direction: column; padding: 1.1rem; }
+        #hrm-dashboard .hrm-hero-actions { width: 100%; }
+        #hrm-dashboard .hrm-hero-actions .btn { flex: 1; }
+        #hrm-dashboard .hrm-filter-card .card-body { padding: .9rem; }
+        #hrm-dashboard .hrm-filter-status { display: none !important; }
+        #hrm-dashboard .hrm-kpi-card { min-height: 146px; }
+        #hrm-dashboard .hrm-live-card > .card-header { padding: .8rem !important; }
+        #hrm-dashboard .hrm-panel-card { padding: 1rem !important; }
+    }
+</style>
+@endpush
+
 @section('content')
-<div class="container-fluid px-0">
+<div class="container-fluid px-0" id="hrm-dashboard">
 
     {{-- 1. Modern Clean Header Bar --}}
-    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3 pb-3 border-bottom">
-        <div>
+    <div class="hrm-hero mb-4">
+        <div class="hrm-hero-copy">
+            <div class="hrm-eyebrow"><i class="bi bi-people-fill"></i> People & Operations</div>
             <div class="d-flex align-items-center gap-2 mb-1">
-                <h4 class="fw-bold mb-0 text-dark" style="letter-spacing: -0.4px;">
+                <h1 class="fw-bold mb-0">
                     HRM Operations Dashboard
-                </h4>
-                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 small fw-semibold">
+                </h1>
+                <span class="hrm-branch-badge badge bg-success-subtle text-success border border-success-subtle px-2 py-1 fw-semibold">
                     <i class="bi bi-geo-alt-fill me-1"></i>{{ auth()->user()->branchLabel() }}
                 </span>
             </div>
-            <p class="text-muted small mb-0 d-flex align-items-center gap-2 flex-wrap">
+            <p class="mb-0 d-flex align-items-center gap-2 flex-wrap">
                 <span><i class="bi bi-calendar3 me-1 text-secondary"></i>{{ now()->format('l, d F Y') }}</span>
                 <span>•</span>
                 <span><i class="bi bi-broadcast text-success me-1"></i>Live GPS Attendance Tracking</span>
@@ -25,18 +184,18 @@
         </div>
 
         {{-- Action Buttons --}}
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-            <a href="{{ route('employees.create') }}" class="btn btn-success btn-sm rounded-pill px-3 shadow-xs d-inline-flex align-items-center gap-1.5 fw-semibold">
+        <div class="hrm-hero-actions d-flex align-items-center gap-2 flex-wrap">
+            <a href="{{ route('employees.create') }}" class="btn btn-success btn-sm d-inline-flex align-items-center gap-2 fw-semibold">
                 <i class="bi bi-person-plus-fill"></i>
                 <span>Add Employee</span>
             </a>
 
-            <a href="{{ route('attendance.index') }}" class="btn btn-outline-success btn-sm rounded-pill px-3 shadow-xs d-inline-flex align-items-center gap-1.5 fw-medium bg-white">
+            <a href="{{ route('attendance.index') }}" class="btn btn-outline-success btn-sm d-inline-flex align-items-center gap-2 fw-medium bg-white">
                 <i class="bi bi-calendar-check-fill"></i>
                 <span>Daily Attendance</span>
             </a>
 
-            <a href="{{ route('hrm.report') }}" class="btn btn-outline-secondary btn-sm rounded-pill px-3 shadow-xs d-inline-flex align-items-center gap-1.5 fw-medium bg-white">
+            <a href="{{ route('hrm.report') }}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2 fw-medium bg-white">
                 <i class="bi bi-file-earmark-bar-graph"></i>
                 <span>Monthly Report</span>
             </a>
@@ -44,14 +203,19 @@
     </div>
 
     {{-- Filter Toolbar: Branch & Date/Week/Month Scoping --}}
-    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white" style="border: 1px solid #eef2f6 !important;">
-        <div class="card-body p-2.5 d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div class="card hrm-filter-card mb-4">
+        <div class="card-body">
+            <div class="hrm-filter-heading">
+                <i class="bi bi-sliders"></i>
+                <span>Filter attendance overview</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
             <form method="GET" action="{{ route('hrm.dashboard') }}" id="hrm-filter-form" class="d-flex align-items-center gap-2 flex-wrap">
                 @if(isset($branches) && $branches->isNotEmpty())
-                    <div class="d-flex align-items-center bg-light border rounded-pill px-2.5 py-1">
-                        <i class="bi bi-building text-muted me-1.5 small"></i>
+                    <div class="hrm-filter-control d-flex align-items-center">
+                        <i class="bi bi-building text-muted me-2 small"></i>
                         <select name="branch_id" class="form-select form-select-sm border-0 bg-transparent fw-semibold text-dark shadow-none p-0 pe-4" style="cursor: pointer;" onchange="this.form.submit()">
-                            <option value="">🏢 All Branches</option>
+                            <option value="">All Branches</option>
                             @foreach($branches as $b)
                                 <option value="{{ $b->id }}" {{ (string)($selectedBranchId ?? '') === (string)$b->id ? 'selected' : '' }}>
                                     {{ $b->name }}
@@ -61,13 +225,13 @@
                     </div>
                 @endif
 
-                <div class="d-flex align-items-center bg-light border rounded-pill px-2.5 py-1">
-                    <i class="bi bi-clock-history text-muted me-1.5 small"></i>
+                <div class="hrm-filter-control d-flex align-items-center">
+                    <i class="bi bi-clock-history text-muted me-2 small"></i>
                     <select name="period" id="hrm-filter-period" class="form-select form-select-sm border-0 bg-transparent fw-semibold text-dark shadow-none p-0 pe-4" style="cursor: pointer;" onchange="handleHrmPeriodChange(this.value)">
-                        <option value="today" {{ ($period ?? 'today') === 'today' ? 'selected' : '' }}>⚡ Today</option>
-                        <option value="date" {{ ($period ?? '') === 'date' ? 'selected' : '' }}>🎯 Specific Date</option>
-                        <option value="week" {{ ($period ?? '') === 'week' ? 'selected' : '' }}>📊 This Week</option>
-                        <option value="month" {{ ($period ?? '') === 'month' ? 'selected' : '' }}>📆 This Month</option>
+                        <option value="today" {{ ($period ?? 'today') === 'today' ? 'selected' : '' }}>Today</option>
+                        <option value="date" {{ ($period ?? '') === 'date' ? 'selected' : '' }}>Specific Date</option>
+                        <option value="week" {{ ($period ?? '') === 'week' ? 'selected' : '' }}>This Week</option>
+                        <option value="month" {{ ($period ?? '') === 'month' ? 'selected' : '' }}>This Month</option>
                     </select>
                 </div>
 
@@ -86,7 +250,7 @@
                 </div>
 
                 @if(($selectedBranchId ?? null) || ($period ?? 'today') !== 'today')
-                    <a href="{{ route('hrm.dashboard') }}" class="btn btn-outline-secondary btn-sm rounded-pill px-2.5 py-1 text-nowrap d-inline-flex align-items-center gap-1" title="Reset all filters">
+                    <a href="{{ route('hrm.dashboard') }}" class="btn btn-outline-secondary btn-sm text-nowrap d-inline-flex align-items-center gap-1" title="Reset all filters">
                         <i class="bi bi-arrow-counterclockwise"></i>
                         <span>Reset</span>
                     </a>
@@ -94,7 +258,7 @@
             </form>
 
             @if(($selectedBranchId ?? null) || ($period ?? 'today') !== 'today')
-                <div class="d-none d-lg-flex align-items-center gap-1.5 text-nowrap ms-auto">
+                <div class="hrm-filter-status d-none d-lg-flex align-items-center gap-2 text-nowrap">
                     @if($selectedBranchId ?? null)
                         @php $activeBranch = $branches->firstWhere('id', $selectedBranchId); @endphp
                         <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2.5 py-1">
@@ -113,6 +277,7 @@
                     </span>
                 </div>
             @endif
+            </div>
         </div>
     </div>
 
@@ -135,11 +300,11 @@
     </script>
 
     {{-- 2. Modern Metric KPI Cards (Sleek SaaS Style) --}}
-    <div class="row g-3 mb-4">
+    <div class="row g-3 mb-4 hrm-kpi-grid">
         
         {{-- Total Staff --}}
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100" style="border: 1px solid #eef2f6 !important;">
+            <div class="card hrm-kpi-card p-3 bg-white h-100">
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <span class="text-muted small fw-bold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">Total Staff</span>
                     <div class="rounded-3 p-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background: #eef2ff; color: #4f46e5;">
@@ -161,7 +326,7 @@
 
         {{-- Present Today / Period --}}
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100" style="border: 1px solid #eef2f6 !important;">
+            <div class="card hrm-kpi-card p-3 bg-white h-100">
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <span class="text-muted small fw-bold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">{{ ($isRangePeriod ?? false) ? 'Present (Shifts)' : 'Present Today' }}</span>
                     <div class="rounded-3 p-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background: #ecfdf5; color: #059669;">
@@ -182,7 +347,7 @@
 
         {{-- Pending Punch / Half-Day Shifts --}}
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100" style="border: 1px solid #eef2f6 !important;">
+            <div class="card hrm-kpi-card p-3 bg-white h-100">
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <span class="text-muted small fw-bold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">{{ ($isRangePeriod ?? false) ? 'Half-Day Shifts' : 'Pending Punch' }}</span>
                     <div class="rounded-3 p-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background: #fffbeb; color: #d97706;">
@@ -202,7 +367,7 @@
 
         {{-- Absent & Leaves --}}
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100" style="border: 1px solid #eef2f6 !important;">
+            <div class="card hrm-kpi-card p-3 bg-white h-100">
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <span class="text-muted small fw-bold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">Absent & Leaves</span>
                     <div class="rounded-3 p-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background: #fff1f2; color: #e11d48;">
@@ -223,7 +388,7 @@
     </div>
 
     {{-- 3. Full-Width Today's Live Attendance & GPS Telemetry Table (Spacious, Single-Line, No Clutter) --}}
-    <div class="card border-0 shadow-sm rounded-4 bg-white mb-4" style="border: 1px solid #eef2f6 !important;">
+    <div class="card hrm-live-card bg-white mb-4">
         
         {{-- Card Header --}}
         <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -243,7 +408,7 @@
 
         {{-- Table Body (Spacious with white-space nowrap and clean text) --}}
         <div class="table-responsive">
-            <table class="table align-middle mb-0" style="border-collapse: separate; border-spacing: 0;">
+            <table class="table hrm-attendance-table align-middle mb-0" style="border-collapse: separate; border-spacing: 0;">
                 <thead>
                     <tr class="text-secondary small fw-bold" style="background: #fafafa; border-bottom: 2px solid #f1f5f9;">
                         <th class="ps-4 py-3" style="width: 280px;">STAFF MEMBER</th>
@@ -372,7 +537,7 @@
         
         {{-- Left: Attendance Breakdown Donut Chart --}}
         <div class="col-12 col-lg-5">
-            <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100" style="border: 1px solid #eef2f6 !important;">
+            <div class="card hrm-panel-card bg-white h-100">
                 <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                     <h6 class="fw-bold mb-0 text-dark small text-uppercase" style="letter-spacing: 0.5px;">Attendance Health</h6>
                     <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 rounded-pill small">
@@ -407,33 +572,33 @@
 
         {{-- Right: Quick HR Shortcuts & Branch Staff Directory --}}
         <div class="col-12 col-lg-7">
-            <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100" style="border: 1px solid #eef2f6 !important;">
+            <div class="card hrm-panel-card bg-white h-100">
                 <h6 class="fw-bold mb-3 text-dark small text-uppercase" style="letter-spacing: 0.5px;">Quick HR Management Shortcuts</h6>
                 
                 <div class="row g-3 mb-4">
                     <div class="col-6 col-sm-3">
-                        <a href="{{ route('employees.create') }}" class="card p-3 border rounded-3 text-decoration-none text-center h-100 bg-light hover-shortcut">
+                        <a href="{{ route('employees.create') }}" class="card hrm-shortcut p-3 text-decoration-none text-center h-100 hover-shortcut">
                             <i class="bi bi-person-plus-fill fs-3 text-success mb-1"></i>
                             <div class="fw-bold text-dark small">Add Staff</div>
                             <span class="text-muted" style="font-size: 0.75rem;">New employee</span>
                         </a>
                     </div>
                     <div class="col-6 col-sm-3">
-                        <a href="{{ route('attendance.index') }}" class="card p-3 border rounded-3 text-decoration-none text-center h-100 bg-light hover-shortcut">
+                        <a href="{{ route('attendance.index') }}" class="card hrm-shortcut p-3 text-decoration-none text-center h-100 hover-shortcut">
                             <i class="bi bi-calendar-check-fill fs-3 text-primary mb-1"></i>
                             <div class="fw-bold text-dark small">Daily Sheet</div>
                             <span class="text-muted" style="font-size: 0.75rem;">Verify & mark</span>
                         </a>
                     </div>
                     <div class="col-6 col-sm-3">
-                        <a href="{{ route('hrm.report') }}" class="card p-3 border rounded-3 text-decoration-none text-center h-100 bg-light hover-shortcut">
+                        <a href="{{ route('hrm.report') }}" class="card hrm-shortcut p-3 text-decoration-none text-center h-100 hover-shortcut">
                             <i class="bi bi-file-earmark-spreadsheet-fill fs-3 text-warning mb-1"></i>
                             <div class="fw-bold text-dark small">Reports</div>
                             <span class="text-muted" style="font-size: 0.75rem;">Monthly matrix</span>
                         </a>
                     </div>
                     <div class="col-6 col-sm-3">
-                        <a href="{{ route('employees.index') }}" class="card p-3 border rounded-3 text-decoration-none text-center h-100 bg-light hover-shortcut">
+                        <a href="{{ route('employees.index') }}" class="card hrm-shortcut p-3 text-decoration-none text-center h-100 hover-shortcut">
                             <i class="bi bi-people-fill fs-3 text-info mb-1"></i>
                             <div class="fw-bold text-dark small">Staff Roster</div>
                             <span class="text-muted" style="font-size: 0.75rem;">View directory</span>

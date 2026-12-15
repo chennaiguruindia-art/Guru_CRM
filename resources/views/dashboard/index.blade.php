@@ -2,21 +2,201 @@
 
 @section('title', 'Executive Dashboard')
 
+@push('styles')
+<style>
+    #dashboard-page .dashboard-hero {
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.5rem;
+        padding: 1.5rem 1.65rem;
+        margin-bottom: 1.25rem;
+        border: 1px solid #dcefe2;
+        border-radius: 20px;
+        background:
+            radial-gradient(circle at 88% 0%, rgba(34, 197, 94, .12), transparent 28%),
+            linear-gradient(120deg, #fff 0%, #f5fbf6 100%);
+    }
+    #dashboard-page .dashboard-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: .4rem;
+        margin-bottom: .45rem;
+        color: #15803d;
+        font-size: .68rem;
+        font-weight: 800;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+    }
+    #dashboard-page .dashboard-hero h1 {
+        margin: 0;
+        color: #14251a;
+        font-size: clamp(1.35rem, 2vw, 1.8rem);
+        font-weight: 750;
+        letter-spacing: -.04em;
+    }
+    #dashboard-page .dashboard-hero p {
+        margin: .35rem 0 0;
+        color: #64746a;
+        font-size: .88rem;
+    }
+    #dashboard-page .dashboard-actions { position: relative; z-index: 1; }
+    #dashboard-page .dashboard-actions .btn {
+        min-height: 40px;
+        border-radius: 10px;
+    }
+    #dashboard-page .dashboard-filter-card {
+        margin-bottom: 1.25rem;
+        border: 1px solid #e6ece8 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 3px 12px rgba(15, 23, 42, .035) !important;
+    }
+    #dashboard-page .dashboard-filter-card .card-body { padding: 1rem 1.15rem; }
+    #dashboard-page .dashboard-filter-heading {
+        display: flex;
+        align-items: center;
+        gap: .65rem;
+        margin-bottom: .75rem;
+        color: #33423a;
+        font-size: .83rem;
+        font-weight: 700;
+    }
+    #dashboard-page .dashboard-filter-heading i {
+        width: 30px;
+        height: 30px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 9px;
+        color: #15803d;
+        background: #edf8f0;
+    }
+    #dashboard-page .dashboard-filters { gap: .6rem !important; }
+    #dashboard-page .dashboard-filter-control {
+        min-height: 38px;
+        padding: .35rem .7rem;
+        border: 1px solid #e5ebe7;
+        border-radius: 10px;
+        background: #f9fbf9;
+    }
+    #dashboard-page .dashboard-filter-control select { min-width: 130px; }
+    #dashboard-page .dashboard-filter-control .form-select:focus { box-shadow: none; }
+    #dashboard-page .dashboard-filter-card .input-group { max-width: 205px; }
+    #dashboard-page .dashboard-filter-card .input-group-text,
+    #dashboard-page .dashboard-filter-card .form-control {
+        min-height: 38px;
+        border-color: #e5ebe7;
+    }
+    #dashboard-page .dashboard-filter-card .input-group-text { background: #f9fbf9; }
+    #dashboard-page .dashboard-filter-card .form-control { border-radius: 0 10px 10px 0; }
+    #dashboard-page .dashboard-active-filters { margin-left: auto; }
+    #dashboard-page .todo-card {
+        border: 1px solid #e7ece9 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 3px 12px rgba(15, 23, 42, .035) !important;
+    }
+    #dashboard-page .todo-card > .d-flex {
+        min-height: 62px;
+        padding-inline: 1.25rem !important;
+        background: #fff;
+    }
+    #dashboard-page .todo-card .p-3 { padding: 1rem 1.15rem !important; }
+    #dashboard-page .todo-empty {
+        display: grid;
+        grid-template-columns: 42px auto;
+        column-gap: .8rem;
+        padding: .85rem 1rem;
+        text-align: left;
+    }
+    #dashboard-page .todo-empty i {
+        width: 42px;
+        height: 42px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        margin: 0;
+        grid-column: 1;
+        grid-row: 1 / 3;
+        border-radius: 12px;
+        background: #ecfdf3;
+        font-size: 1.2rem;
+    }
+    #dashboard-page .todo-empty > div { grid-column: 2; grid-row: 1; align-self: end; }
+    #dashboard-page .todo-empty small { display: block; grid-column: 2; grid-row: 2; margin-top: .15rem; }
+    @media (min-width: 1200px) {
+        #dashboard-page .dashboard-kpi-grid > .col-xl-2 { width: 25%; }
+    }
+    #dashboard-page .dashboard-chart-row > div > .card {
+        border: 1px solid #e7ece9 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 3px 12px rgba(15, 23, 42, .035) !important;
+        overflow: hidden;
+    }
+    #dashboard-page .card-kpi {
+        min-height: 142px;
+        border-radius: 15px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, .035);
+    }
+    #dashboard-page .card-kpi .card-kpi-label {
+        color: #68766d;
+        font-size: .8rem;
+        font-weight: 600;
+    }
+    #dashboard-page .card-kpi h3,
+    #dashboard-page .card-kpi h4,
+    #dashboard-page .card-kpi h5 {
+        font-size: 1.55rem;
+        letter-spacing: -.04em;
+    }
+    #dashboard-page .card-kpi h4,
+    #dashboard-page .card-kpi h5 { font-size: 1.3rem; }
+    #dashboard-page .kpi-icon-box { width: 42px; height: 42px; border-radius: 12px; font-size: 1.2rem; }
+    #dashboard-page .dashboard-chart-row .card-header {
+        min-height: 58px;
+        padding: .85rem 1rem !important;
+        border-radius: 16px 16px 0 0;
+    }
+    #dashboard-page .dashboard-chart-row .card-body { padding: 1rem !important; }
+    @media (max-width: 767.98px) {
+        #dashboard-page .dashboard-hero { align-items: flex-start; flex-direction: column; padding: 1.15rem; }
+        #dashboard-page .dashboard-actions { width: 100%; }
+        #dashboard-page .dashboard-actions .btn { flex: 1; }
+        #dashboard-page .dashboard-filter-card .card-body { padding: .9rem; }
+        #dashboard-page .dashboard-filter-heading { margin-bottom: .6rem; }
+        #dashboard-page .dashboard-active-filters { display: none !important; }
+        #dashboard-page .card-kpi { min-height: 128px; padding: .8rem !important; }
+        #dashboard-page .card-kpi h3 { font-size: 1.35rem; }
+        #dashboard-page .card-kpi h4,
+        #dashboard-page .card-kpi h5 { font-size: 1.05rem; }
+    }
+    @media (min-width: 768px) and (max-width: 1199.98px) {
+        #dashboard-page .dashboard-kpi-grid > .col-xl-2 { width: 33.333333%; }
+    }
+    @media (max-width: 767.98px) {
+        #dashboard-page .dashboard-kpi-grid > .col-xl-2 { width: 50%; }
+    }
+</style>
+@endpush
+
 @section('content')
-<div class="container-fluid px-0">
+<div class="container-fluid px-0" id="dashboard-page">
     <!-- Top Action Bar -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div class="dashboard-hero">
         <div>
-            <h4 class="fw-bold mb-1 text-dark">Horticulture Operations Dashboard</h4>
-            <p class="text-muted small mb-0">Live overview of visits, landscaping projects, nursery inventory, and AMC contracts.</p>
+            <div class="dashboard-eyebrow"><i class="bi bi-flower1"></i> Operations Center</div>
+            <h1>Horticulture Operations Dashboard</h1>
+            <p>Live overview of visits, projects, nursery inventory and maintenance contracts.</p>
         </div>
-        <div class="d-flex align-items-center gap-2">
-            <button id="refresh-stats-btn" class="btn btn-outline-success btn-sm d-flex align-items-center gap-1 shadow-sm">
+        <div class="dashboard-actions d-flex align-items-center gap-2">
+            <button id="refresh-stats-btn" class="btn btn-outline-success btn-sm d-flex align-items-center gap-1">
                 <i class="bi bi-arrow-clockwise"></i>
-                <span>Refresh Live KPIs</span>
+                <span>Refresh data</span>
             </button>
             <div class="dropdown">
-                <button class="btn btn-success btn-sm dropdown-toggle shadow-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <button class="btn btn-success btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                     <i class="bi bi-plus-lg me-1"></i> Quick Create
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
@@ -36,14 +216,19 @@
     </div>
 
     <!-- Filter Toolbar -->
-    <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white" style="border: 1px solid #eef2f6 !important;">
-        <div class="card-body p-2.5 d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <form method="GET" action="{{ route('dashboard') }}" id="dashboard-filter-form" class="d-flex align-items-center gap-2 flex-wrap">
+    <div class="card dashboard-filter-card">
+        <div class="card-body">
+            <div class="dashboard-filter-heading">
+                <i class="bi bi-sliders"></i>
+                <span>View dashboard by</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <form method="GET" action="{{ route('dashboard') }}" id="dashboard-filter-form" class="dashboard-filters d-flex align-items-center flex-wrap">
                 @if(isset($branches) && $branches->isNotEmpty())
-                    <div class="d-flex align-items-center bg-light border rounded-pill px-2.5 py-1">
-                        <i class="bi bi-building text-muted me-1.5 small"></i>
+                    <div class="dashboard-filter-control d-flex align-items-center">
+                        <i class="bi bi-building text-muted me-2 small"></i>
                         <select name="branch_id" class="form-select form-select-sm border-0 bg-transparent fw-semibold text-dark shadow-none p-0 pe-4" style="cursor: pointer;" onchange="this.form.submit()">
-                            <option value="">🏢 All Branches</option>
+                            <option value="">All Branches</option>
                             @foreach($branches as $b)
                                 <option value="{{ $b->id }}" {{ (string)($selectedBranchId ?? '') === (string)$b->id ? 'selected' : '' }}>
                                     {{ $b->name }}
@@ -53,15 +238,15 @@
                     </div>
                 @endif
 
-                <div class="d-flex align-items-center bg-light border rounded-pill px-2.5 py-1">
-                    <i class="bi bi-clock-history text-muted me-1.5 small"></i>
+                <div class="dashboard-filter-control d-flex align-items-center">
+                    <i class="bi bi-clock-history text-muted me-2 small"></i>
                     <select name="period" id="filter-period-select" class="form-select form-select-sm border-0 bg-transparent fw-semibold text-dark shadow-none p-0 pe-4" style="cursor: pointer;" onchange="handlePeriodChange(this.value)">
-                        <option value="all" {{ ($period ?? 'all') === 'all' ? 'selected' : '' }}>📅 All Time</option>
-                        <option value="today" {{ ($period ?? '') === 'today' ? 'selected' : '' }}>⚡ Today</option>
-                        <option value="week" {{ ($period ?? '') === 'week' ? 'selected' : '' }}>📊 This Week</option>
-                        <option value="month" {{ ($period ?? '') === 'month' ? 'selected' : '' }}>📆 This Month</option>
-                        <option value="date" {{ ($period ?? '') === 'date' ? 'selected' : '' }}>🎯 Specific Date</option>
-                        <option value="custom_month" {{ ($period ?? '') === 'custom_month' ? 'selected' : '' }}>🗓️ Specific Month</option>
+                        <option value="all" {{ ($period ?? 'all') === 'all' ? 'selected' : '' }}>All Time</option>
+                        <option value="today" {{ ($period ?? '') === 'today' ? 'selected' : '' }}>Today</option>
+                        <option value="week" {{ ($period ?? '') === 'week' ? 'selected' : '' }}>This Week</option>
+                        <option value="month" {{ ($period ?? '') === 'month' ? 'selected' : '' }}>This Month</option>
+                        <option value="date" {{ ($period ?? '') === 'date' ? 'selected' : '' }}>Specific Date</option>
+                        <option value="custom_month" {{ ($period ?? '') === 'custom_month' ? 'selected' : '' }}>Specific Month</option>
                     </select>
                 </div>
 
@@ -80,7 +265,7 @@
                 </div>
 
                 @if(($selectedBranchId ?? null) || ($period ?? 'all') !== 'all')
-                    <a href="{{ route('dashboard') }}" class="btn btn-outline-secondary btn-sm rounded-pill px-2.5 py-1 text-nowrap d-inline-flex align-items-center gap-1" title="Reset all filters">
+                    <a href="{{ route('dashboard') }}" class="btn btn-outline-secondary btn-sm text-nowrap d-inline-flex align-items-center gap-1" title="Reset all filters">
                         <i class="bi bi-arrow-counterclockwise"></i>
                         <span>Reset</span>
                     </a>
@@ -88,7 +273,7 @@
             </form>
 
             @if(($selectedBranchId ?? null) || ($period ?? 'all') !== 'all')
-                <div class="d-none d-lg-flex align-items-center gap-1.5 text-nowrap ms-auto">
+                <div class="dashboard-active-filters d-none d-lg-flex align-items-center gap-2 text-nowrap">
                     @if($selectedBranchId ?? null)
                         @php $activeBranch = $branches->firstWhere('id', $selectedBranchId); @endphp
                         <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2.5 py-1">
@@ -109,6 +294,7 @@
                     </span>
                 </div>
             @endif
+            </div>
         </div>
     </div>
 
@@ -168,8 +354,8 @@
         </div>
     </div>
 
-    <!-- 13 KPI Cards Grid -->
-    <div class="row g-3 mb-4">
+    <!-- KPI Cards Grid -->
+    <div class="row g-3 mb-4 dashboard-kpi-grid">
         <!-- 1. Total Visits -->
         <div class="col-6 col-md-4 col-xl-2">
             <div class="card card-kpi p-3 h-100">
@@ -316,7 +502,7 @@
     </div>
 
     <!-- Charts Row 1: Visits Analytics & Pipeline -->
-    <div class="row g-4 mb-4">
+    <div class="row g-4 mb-4 dashboard-chart-row">
         <!-- 1. Visits by Source -->
         <div class="col-12 col-md-6 col-xl-4">
             <div class="card border-0 shadow-sm rounded-3 h-100">
@@ -370,7 +556,7 @@
     </div>
 
     <!-- Charts Row 2: Revenue, Quotations, and Projects -->
-    <div class="row g-4 mb-4">
+    <div class="row g-4 mb-4 dashboard-chart-row">
         <!-- 4. Monthly Quotation Value -->
         <div class="col-12 col-lg-6">
             <div class="card border-0 shadow-sm rounded-3 h-100">
@@ -407,7 +593,7 @@
     </div>
 
     <!-- Charts Row 3: Operations & Payments Aging -->
-    <div class="row g-4 mb-4">
+    <div class="row g-4 mb-4 dashboard-chart-row">
         <!-- 6. Project Status -->
         <div class="col-12 col-md-4">
             <div class="card border-0 shadow-sm rounded-3 h-100">

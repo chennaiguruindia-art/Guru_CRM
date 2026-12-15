@@ -1,13 +1,107 @@
 @extends('layouts.app')
 @section('title', 'Employees')
 
+@push('styles')
+<style>
+    #employees-page .employees-hero {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.25rem;
+        padding: 1.3rem 1.45rem;
+        margin-bottom: 1.25rem;
+        border: 1px solid #dcefe2;
+        border-radius: 18px;
+        background:
+            radial-gradient(circle at 90% 0%, rgba(34, 197, 94, .12), transparent 30%),
+            linear-gradient(120deg, #fff 0%, #f5fbf6 100%);
+    }
+    #employees-page .employees-hero h1 {
+        display: flex;
+        align-items: center;
+        margin: 0 0 .25rem;
+        color: #14251a;
+        font-size: clamp(1.3rem, 2vw, 1.7rem);
+        font-weight: 750;
+        letter-spacing: -.04em;
+    }
+    #employees-page .employees-hero h1 i {
+        width: 40px;
+        height: 40px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 12px;
+        background: #ecfdf3;
+        font-size: 1.1rem;
+    }
+    #employees-page .employees-hero p { color: #64746a; font-size: .84rem; }
+    #employees-page .employees-actions { gap: .55rem !important; }
+    #employees-page .employees-actions > .btn,
+    #employees-page .employees-actions .btn-group .btn { min-height: 38px; border-radius: 10px; }
+    #employees-page .employees-actions form > div {
+        min-height: 38px;
+        padding-inline: .7rem;
+        border-color: #e2eae4 !important;
+        border-radius: 10px !important;
+    }
+    #employees-page .employees-actions form select { width: 175px; }
+    #employees-page .employees-table-card {
+        overflow: hidden;
+        border: 1px solid #e6ece8 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 3px 12px rgba(15, 23, 42, .04) !important;
+    }
+    #employees-page .employees-table-heading {
+        min-height: 64px;
+        padding: .85rem 1.15rem;
+        background: #fff;
+    }
+    #employees-page .employees-table { min-width: 1000px; }
+    #employees-page .employees-table thead th {
+        padding-top: .8rem;
+        padding-bottom: .8rem;
+        color: #718078;
+        background: #f8faf8;
+        font-size: .69rem;
+        font-weight: 700;
+        letter-spacing: .07em;
+        white-space: nowrap;
+    }
+    #employees-page .employees-table tbody td { padding-top: .8rem; padding-bottom: .8rem; }
+    #employees-page .employees-table tbody tr { transition: background .15s ease; }
+    #employees-page .employees-table tbody tr:hover { background: #f8fbf8; }
+    #employees-page .employees-table .btn { border-radius: 8px; }
+    #employees-page .employees-alert {
+        border: 1px solid #bbf7d0 !important;
+        border-left: 4px solid #16a34a !important;
+        border-radius: 13px;
+    }
+    @media (max-width: 991.98px) {
+        #employees-page .employees-hero { align-items: flex-start; flex-direction: column; }
+        #employees-page .employees-actions { width: 100%; }
+    }
+    @media (max-width: 575.98px) {
+        #employees-page .employees-hero { padding: 1rem; }
+        #employees-page .employees-actions { align-items: stretch !important; }
+        #employees-page .employees-actions > * { max-width: 100%; }
+        #employees-page .employees-actions form { flex: 1 1 100%; }
+        #employees-page .employees-actions form > div,
+        #employees-page .employees-actions form select { width: 100%; }
+        #employees-page .employees-actions > a.btn-success { flex: 1 1 100%; justify-content: center; }
+        #employees-page .employees-table-heading { align-items: flex-start !important; flex-direction: column; }
+    }
+</style>
+@endpush
+
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+<div id="employees-page">
+<div class="employees-hero">
     <div>
-        <h4 class="fw-bold mb-0 text-dark">
+        <h1 class="fw-bold">
             <i class="bi {{ ($showDisabled ?? false) ? 'bi-person-x-fill text-warning' : 'bi-person-badge-fill text-success' }} me-2"></i>
             {{ ($showDisabled ?? false) ? 'Old Employees' : 'Employees & Staff' }}
-        </h4>
+        </h1>
         <p class="text-muted small mb-0">
             @if($showDisabled ?? false)
                 Disabled / former employees. Re-enabling sets their new start date to today.
@@ -18,7 +112,7 @@
             @endif
         </p>
     </div>
-    <div class="d-flex align-items-center gap-2 flex-wrap">
+    <div class="employees-actions d-flex align-items-center gap-2 flex-wrap">
         @if(auth()->user()?->hasRole('super-admin'))
             <div class="btn-group btn-group-sm shadow-xs" role="group" aria-label="Employee visibility">
                 <a href="{{ route('employees.index', array_filter(['branch_id' => request('branch_id')])) }}"
@@ -59,7 +153,7 @@
 </div>
 
 @if(session('login_credentials'))
-<div class="alert alert-success shadow-sm mb-4 border-0">
+<div class="alert alert-success employees-alert shadow-sm mb-4">
     <div class="d-flex align-items-center gap-2 mb-2">
         <i class="bi bi-key-fill fs-5 text-success"></i>
         <h6 class="mb-0 fw-bold text-success">HRM Portal Login Account Created!</h6>
@@ -73,9 +167,16 @@
 </div>
 @endif
 
-<div class="card border-0 shadow-sm">
+<div class="card employees-table-card">
+    <div class="card-header employees-table-heading d-flex justify-content-between align-items-center">
+        <div>
+            <div class="fw-bold text-dark"><i class="bi bi-people-fill me-2 text-success"></i>{{ ($showDisabled ?? false) ? 'Former Employees' : 'Employee Directory' }}</div>
+            <div class="small text-muted mt-1">{{ $employees->total() }} {{ Str::plural('employee', $employees->total()) }} in this list</div>
+        </div>
+        <span class="badge bg-light text-secondary border rounded-pill px-3 py-2">{{ ($showDisabled ?? false) ? 'Disabled' : 'Active Staff' }}</span>
+    </div>
     <div class="table-responsive">
-        <table class="table table-crm align-middle mb-0">
+        <table class="table employees-table table-crm align-middle mb-0">
             <thead>
                 <tr>
                     <th>Emp Code</th>
@@ -178,5 +279,6 @@
     @if($employees->hasPages())
     <div class="card-footer bg-white py-3">{{ $employees->withQueryString()->links('pagination::bootstrap-5') }}</div>
     @endif
+</div>
 </div>
 @endsection

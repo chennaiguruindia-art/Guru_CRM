@@ -1,80 +1,306 @@
 @extends('layouts.app')
-@section('title', 'Employee Monthly Attendance Data')
+@section('title', 'Monthly Attendance')
+
+@push('styles')
+<style>
+    #monthly-attendance-page .ma-hero {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.25rem;
+        padding: 1.35rem 1.5rem;
+        border: 1px solid #dcefe2;
+        border-radius: 18px;
+        background:
+            radial-gradient(circle at 90% 0%, rgba(34, 197, 94, .12), transparent 30%),
+            linear-gradient(120deg, #fff 0%, #f5fbf6 100%);
+    }
+    #monthly-attendance-page .ma-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: .4rem;
+        margin-bottom: .35rem;
+        color: #15803d;
+        font-size: .68rem;
+        font-weight: 800;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+    }
+    #monthly-attendance-page .ma-hero h1 {
+        margin: 0;
+        color: #14251a;
+        font-size: clamp(1.3rem, 2vw, 1.7rem);
+        font-weight: 750;
+        letter-spacing: -.04em;
+    }
+    #monthly-attendance-page .ma-hero-copy p {
+        margin: .4rem 0 0;
+        color: #64746a;
+        font-size: .84rem;
+    }
+    #monthly-attendance-page .ma-hero-actions .btn {
+        min-height: 39px;
+        border-radius: 10px;
+    }
+    #monthly-attendance-page .ma-filter-card,
+    #monthly-attendance-page .ma-stat-card,
+    #monthly-attendance-page .ma-table-card {
+        border: 1px solid #e6ece8 !important;
+        border-radius: 15px !important;
+        box-shadow: 0 3px 12px rgba(15, 23, 42, .04) !important;
+    }
+    #monthly-attendance-page .ma-filter-card .card-body { padding: 1rem 1.15rem; }
+    #monthly-attendance-page .ma-filter-heading {
+        display: flex;
+        align-items: center;
+        gap: .6rem;
+        margin-bottom: .7rem;
+        color: #33423a;
+        font-size: .82rem;
+        font-weight: 700;
+    }
+    #monthly-attendance-page .ma-filter-heading i,
+    #monthly-attendance-page .ma-stat-icon {
+        width: 34px;
+        height: 34px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        color: var(--ma-accent, #15803d);
+        background: var(--ma-soft, #edf8f0);
+    }
+    #monthly-attendance-page .ma-filters { gap: .6rem !important; }
+    #monthly-attendance-page .ma-filters .form-select,
+    #monthly-attendance-page .ma-filters .form-control,
+    #monthly-attendance-page .ma-filters .btn {
+        min-height: 39px;
+        border-radius: 10px;
+    }
+    #monthly-attendance-page .ma-filters .form-select { min-width: 150px; }
+    #monthly-attendance-page .ma-filters .form-control { min-width: 145px; }
+    #monthly-attendance-page .ma-filters > .form-select {
+        width: 205px;
+        flex: 0 0 205px;
+    }
+    #monthly-attendance-page .ma-filters > input[type="month"] {
+        width: 185px;
+        flex: 0 0 185px;
+    }
+    #monthly-attendance-page .ma-search {
+        width: 300px;
+        flex: 0 1 300px;
+    }
+    #monthly-attendance-page .ma-search .form-control { border-radius: 10px 0 0 10px; }
+    #monthly-attendance-page .ma-search .btn { border-radius: 0 10px 10px 0; }
+    #monthly-attendance-page .ma-stat-card {
+        position: relative;
+        overflow: hidden;
+        min-height: 112px;
+        border-radius: 14px !important;
+        transition: transform .18s ease, box-shadow .18s ease;
+    }
+    #monthly-attendance-page .ma-stat-card::before {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 4px;
+        background: var(--ma-accent, #16a34a);
+        content: "";
+    }
+    #monthly-attendance-page .ma-stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 18px rgba(15, 23, 42, .07) !important;
+    }
+    #monthly-attendance-page .ma-stat-value {
+        color: #15241b;
+        font-size: 1.55rem;
+        font-weight: 750;
+        letter-spacing: -.04em;
+        line-height: 1.1;
+    }
+    #monthly-attendance-page .ma-stat-label {
+        color: #718078;
+        font-size: .74rem;
+        font-weight: 700;
+        letter-spacing: .07em;
+        text-transform: uppercase;
+    }
+    #monthly-attendance-page .ma-table-card { overflow: hidden; }
+    #monthly-attendance-page .ma-table-heading {
+        min-height: 68px;
+        padding: .9rem 1.15rem;
+        background: #fff;
+    }
+    #monthly-attendance-page .ma-attendance-table { min-width: 920px; }
+    #monthly-attendance-page .ma-attendance-table thead th {
+        padding-top: .8rem;
+        padding-bottom: .8rem;
+        color: #718078;
+        background: #f8faf8;
+        font-size: .68rem;
+        font-weight: 700;
+        letter-spacing: .07em;
+        white-space: nowrap;
+    }
+    #monthly-attendance-page .ma-attendance-table tbody td { padding-top: .85rem; padding-bottom: .85rem; }
+    #monthly-attendance-page .ma-attendance-table tbody tr { transition: background .15s ease; }
+    #monthly-attendance-page .ma-attendance-table tbody tr:hover { background: #f8fbf8; }
+    #monthly-attendance-page .ma-daily-hours-btn {
+        border-radius: 8px;
+        font-size: .72rem;
+    }
+    #monthly-attendance-page .ma-branch-badge { border-radius: 8px; }
+    #monthly-attendance-page .ma-modal .modal-content { border-radius: 16px; overflow: hidden; }
+    #monthly-attendance-page .ma-modal .modal-header,
+    #monthly-attendance-page .ma-modal .modal-footer { background: #f8faf8; }
+    @media (max-width: 991.98px) {
+        #monthly-attendance-page .ma-hero { align-items: flex-start; flex-direction: column; }
+        #monthly-attendance-page .ma-hero-actions { width: 100%; }
+        #monthly-attendance-page .ma-hero-actions .btn { flex: 1; }
+    }
+    @media (max-width: 575.98px) {
+        #monthly-attendance-page .ma-hero { padding: 1.1rem; }
+        #monthly-attendance-page .ma-hero-actions { display: grid !important; grid-template-columns: 1fr 1fr; }
+        #monthly-attendance-page .ma-hero-actions form { display: contents !important; }
+        #monthly-attendance-page .ma-hero-actions .btn { width: 100%; justify-content: center; }
+        #monthly-attendance-page .ma-filter-card .card-body { padding: .9rem; }
+        #monthly-attendance-page .ma-filters > * { width: 100%; flex: 1 1 100%; }
+        #monthly-attendance-page .ma-filters .form-select,
+        #monthly-attendance-page .ma-filters .form-control { width: 100%; }
+        #monthly-attendance-page .ma-search { width: 100%; }
+        #monthly-attendance-page .ma-stat-card { min-height: 104px; }
+        #monthly-attendance-page .ma-table-heading { align-items: flex-start !important; flex-direction: column; }
+    }
+</style>
+@endpush
 
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-    <div>
-        <h4 class="fw-bold mb-1 text-dark">
-            <i class="bi bi-calendar3-range-fill text-success me-2"></i>Employee Monthly Attendance Data
-        </h4>
-        <p class="text-muted small mb-0">
-            Attendance data table for <span class="badge bg-success-subtle text-success border border-success-subtle">{{ auth()->user()->branchLabel() }}</span> &middot; 
-            <strong>{{ $monthCarbon->format('F Y') }}</strong>
-        </p>
-    </div>
-
-    <div class="d-flex align-items-center gap-2 flex-wrap">
-        <form method="GET" action="{{ route('hrm.monthly_attendance') }}" class="d-flex align-items-center gap-2 flex-wrap">
-            @if($canSeeAll && $branches->isNotEmpty())
-                <select name="branch_id" class="form-select form-select-sm fw-semibold" onchange="this.form.submit()">
-                    @foreach($branches as $b)
-                        <option value="{{ $b->id }}" {{ $selectedBranchId == $b->id ? 'selected' : '' }}>🏢 {{ $b->name }}</option>
-                    @endforeach
-                </select>
-            @endif
-
-            <input type="month" name="month" class="form-control form-control-sm" value="{{ $selectedMonth }}" onchange="this.form.submit()">
-
-            <div class="input-group input-group-sm" style="width: 200px;">
-                <input type="text" name="search" class="form-control" placeholder="Search staff..." value="{{ request('search') }}">
-                <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-search"></i></button>
-            </div>
-        </form>
-
-        <form method="POST" action="{{ route('hrm.monthly_attendance.sync') }}" class="d-inline">
+@php
+    $monthlyPresentTotal = (float) $records->sum('total_present');
+    $monthlyAbsentTotal = (float) $records->sum('total_absent');
+    $monthlyPermissionTotal = (int) $records->sum('no_of_permission');
+@endphp
+<div class="container-fluid px-0" id="monthly-attendance-page">
+    <div class="ma-hero mb-4">
+        <div class="ma-hero-copy">
+            <div class="ma-eyebrow"><i class="bi bi-calendar3-range-fill"></i> HRM / Attendance</div>
+            <h1>Monthly Attendance</h1>
+            <p>
+                <span class="badge bg-success-subtle text-success border border-success-subtle">{{ auth()->user()->branchLabel() }}</span>
+                <span class="mx-1">·</span><strong>{{ $monthCarbon->format('F Y') }}</strong>
+                <span class="mx-1">·</span>Employee attendance and work-hour overview
+            </p>
+        </div>
+        <div class="ma-hero-actions d-flex align-items-center gap-2 flex-wrap">
+            <form method="POST" action="{{ route('hrm.monthly_attendance.sync') }}" class="d-inline">
             @csrf
             <input type="hidden" name="month" value="{{ $selectedMonth }}">
             @if($selectedBranchId)
                 <input type="hidden" name="branch_id" value="{{ $selectedBranchId }}">
             @endif
-            <button type="submit" class="btn btn-success btn-sm">
-                <i class="bi bi-arrow-clockwise me-1"></i> Sync / Refresh Table
-            </button>
-        </form>
+                <button type="submit" class="btn btn-success btn-sm">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Sync records
+                </button>
+            </form>
 
-        <a href="{{ route('hrm.monthly_attendance', array_filter(['month' => $selectedMonth, 'branch_id' => $selectedBranchId, 'search' => request('search'), 'export' => 'excel'])) }}"
-           class="btn btn-primary btn-sm shadow-sm">
-            <i class="bi bi-file-earmark-excel-fill me-1"></i> Download Excel
-        </a>
+            <a href="{{ route('hrm.monthly_attendance', array_filter(['month' => $selectedMonth, 'branch_id' => $selectedBranchId, 'search' => request('search'), 'export' => 'excel'])) }}"
+               class="btn btn-primary btn-sm">
+                <i class="bi bi-file-earmark-excel-fill me-1"></i> Download Excel
+            </a>
 
-        <a href="{{ route('hrm.dashboard') }}" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-arrow-left me-1"></i> Back to HRM
-        </a>
-    </div>
-</div>
-
-<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-        <span class="fw-bold text-dark">
-            <i class="bi bi-table me-2 text-primary"></i>Monthly Attendance Records ({{ $records->count() }})
-        </span>
-        <span class="badge bg-light text-secondary border">Month: {{ $monthCarbon->format('M Y') }}</span>
+            <a href="{{ route('hrm.dashboard') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Back to HRM
+            </a>
+        </div>
     </div>
 
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr class="text-uppercase small fw-bold">
-                    <th style="width: 75px;">User ID</th>
-                    <th>Employee</th>
-                    <th>Emp Code</th>
-                    <th class="text-center text-success">Total Present</th>
-                    <th class="text-center text-danger">Total Absent</th>
-                    <th class="text-center text-warning">No. of Permission</th>
-                    <th class="text-center text-primary">Monthly Work Hrs</th>
-                    <th>Branch</th>
-                </tr>
-            </thead>
+    <div class="card ma-filter-card mb-4">
+        <div class="card-body">
+            <div class="ma-filter-heading">
+                <i class="bi bi-sliders"></i>
+                <span>Choose branch, month or employee</span>
+            </div>
+            <form method="GET" action="{{ route('hrm.monthly_attendance') }}" class="ma-filters d-flex align-items-center flex-wrap">
+                @if($canSeeAll && $branches->isNotEmpty())
+                    <select name="branch_id" class="form-select form-select-sm fw-semibold" onchange="this.form.submit()">
+                        @foreach($branches as $b)
+                            <option value="{{ $b->id }}" {{ $selectedBranchId == $b->id ? 'selected' : '' }}>{{ $b->name }}</option>
+                        @endforeach
+                    </select>
+                @endif
+
+                <input type="month" name="month" class="form-control form-control-sm" value="{{ $selectedMonth }}" onchange="this.form.submit()">
+
+                <div class="input-group input-group-sm ma-search">
+                    <input type="text" name="search" class="form-control" placeholder="Search staff or code..." value="{{ request('search') }}">
+                    <button class="btn btn-outline-secondary" type="submit" aria-label="Search staff"><i class="bi bi-search"></i></button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3">
+            <div class="card ma-stat-card h-100 p-3" style="--ma-accent:#6366f1;--ma-soft:#eef2ff;">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="ma-stat-label">Staff Members</span>
+                    <span class="ma-stat-icon"><i class="bi bi-people-fill"></i></span>
+                </div>
+                <div class="ma-stat-value">{{ $records->count() }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="card ma-stat-card h-100 p-3" style="--ma-accent:#16a34a;--ma-soft:#ecfdf3;">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="ma-stat-label">Present Days</span>
+                    <span class="ma-stat-icon"><i class="bi bi-check2-circle"></i></span>
+                </div>
+                <div class="ma-stat-value">{{ number_format($monthlyPresentTotal, fmod($monthlyPresentTotal, 1) == 0 ? 0 : 1) }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="card ma-stat-card h-100 p-3" style="--ma-accent:#ef4444;--ma-soft:#fff1f2;">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="ma-stat-label">Absent Days</span>
+                    <span class="ma-stat-icon"><i class="bi bi-person-x-fill"></i></span>
+                </div>
+                <div class="ma-stat-value">{{ number_format($monthlyAbsentTotal, fmod($monthlyAbsentTotal, 1) == 0 ? 0 : 1) }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="card ma-stat-card h-100 p-3" style="--ma-accent:#f59e0b;--ma-soft:#fffbeb;">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="ma-stat-label">Permissions</span>
+                    <span class="ma-stat-icon"><i class="bi bi-clock-history"></i></span>
+                </div>
+                <div class="ma-stat-value">{{ $monthlyPermissionTotal }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card ma-table-card">
+        <div class="card-header ma-table-heading d-flex justify-content-between align-items-center">
+            <div>
+                <div class="fw-bold text-dark"><i class="bi bi-table me-2 text-success"></i>Attendance Records</div>
+                <div class="small text-muted mt-1">{{ $records->count() }} employees · {{ $monthCarbon->format('F Y') }}</div>
+            </div>
+            <span class="badge bg-light text-secondary border rounded-pill px-3 py-2">{{ $monthCarbon->format('M Y') }}</span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table ma-attendance-table table-hover align-middle mb-0">
+                <thead>
+                    <tr class="text-uppercase small fw-bold">
+                        <th style="width: 75px;">User ID</th>
+                        <th>Employee</th>
+                        <th>Emp Code</th>
+                        <th class="text-center text-success">Total Present</th>
+                        <th class="text-center text-danger">Total Absent</th>
+                        <th class="text-center text-warning">No. of Permission</th>
+                        <th class="text-center text-primary">Monthly Work Hrs</th>
+                        <th>Branch</th>
+                    </tr>
+                </thead>
             <tbody>
                 @forelse($records as $row)
                     @php
@@ -116,8 +342,7 @@
                                 {{ number_format($det['monthly_work_hours'], 2) }} hrs
                             </div>
                             <button type="button"
-                                    class="btn btn-outline-primary btn-xs rounded-pill px-2 py-0 mt-1 view-daily-hrs-btn"
-                                    style="font-size: 0.72rem;"
+                                    class="btn btn-sm btn-outline-primary px-2 py-1 mt-1 view-daily-hrs-btn ma-daily-hours-btn"
                                     data-name="{{ $row->user_name }}"
                                     data-code="{{ $row->employee_code }}"
                                     data-total-hrs="{{ number_format($det['monthly_work_hours'], 2) }}"
@@ -126,7 +351,7 @@
                             </button>
                         </td>
                         <td>
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                            <span class="badge ma-branch-badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
                                 <i class="bi bi-geo-alt-fill me-1"></i>{{ $row->branch ?: '—' }}
                             </span>
                         </td>
@@ -145,7 +370,7 @@
 </div>
 
 <!-- Daily Work Hours Breakdown Modal -->
-<div class="modal fade" id="dailyHoursModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade ma-modal" id="dailyHoursModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
         <div class="modal-content border-0 shadow rounded-4">
             <div class="modal-header border-bottom bg-light">

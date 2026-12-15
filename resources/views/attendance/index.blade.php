@@ -1,21 +1,101 @@
 @extends('layouts.app')
 @section('title', 'Daily Attendance View')
 
+@push('styles')
+<style>
+    #daily-attendance-page .attendance-main-card,
+    #daily-attendance-page .attendance-kpi-grid .col-6 > div {
+        border: 1px solid #e6ece8 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 3px 12px rgba(15, 23, 42, .04) !important;
+    }
+    #daily-attendance-page .attendance-page-header {
+        padding-bottom: 1rem;
+        border-bottom-color: #e8eee9 !important;
+    }
+    #daily-attendance-page .attendance-page-icon {
+        width: 46px;
+        height: 46px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 13px;
+        color: #15803d !important;
+        background: #ecfdf3 !important;
+    }
+    #daily-attendance-page .attendance-page-header select { width: 195px; }
+    #daily-attendance-page .attendance-page-header h1 {
+        color: #14251a;
+        font-size: clamp(1.25rem, 2vw, 1.65rem);
+        font-weight: 750;
+        letter-spacing: -.04em;
+    }
+    #daily-attendance-page .attendance-toolbar {
+        padding-bottom: 1rem;
+        border-bottom-color: #e8eee9 !important;
+    }
+    #daily-attendance-page .attendance-toolbar .input-group,
+    #daily-attendance-page .attendance-date-navigator {
+        border-color: #e2eae4 !important;
+        border-radius: 11px !important;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, .035) !important;
+    }
+    #daily-attendance-page .attendance-toolbar .input-group:focus-within {
+        border-color: #86efac !important;
+        box-shadow: 0 0 0 3px rgba(22, 163, 74, .1) !important;
+    }
+    #daily-attendance-page .attendance-date-navigator {
+        min-height: 42px;
+        padding-inline: .5rem !important;
+    }
+    #daily-attendance-page .attendance-kpi-grid .col-6 > div {
+        min-height: 54px;
+        background: #fff !important;
+        transition: transform .16s ease, box-shadow .16s ease;
+    }
+    #daily-attendance-page .attendance-kpi-grid .col-6 > div:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 7px 16px rgba(15, 23, 42, .065) !important;
+    }
+    #daily-attendance-page .attendance-record-table { min-width: 860px; }
+    #daily-attendance-page .attendance-record-table thead th {
+        padding-top: .8rem;
+        padding-bottom: .8rem;
+        color: #718078 !important;
+        background: #f8faf8 !important;
+        font-size: .69rem;
+        font-weight: 700 !important;
+        letter-spacing: .08em;
+        white-space: nowrap;
+    }
+    #daily-attendance-page .attendance-record-table tbody td { padding-top: .85rem; padding-bottom: .85rem; }
+    #daily-attendance-page .attendance-record-table tbody tr { transition: background .15s ease; }
+    #daily-attendance-page .attendance-record-table tbody tr:hover { background: #f8fbf8 !important; }
+    #daily-attendance-page .attendance-record-table .view-details-btn { border-radius: 9px; }
+    @media (max-width: 767.98px) {
+        #daily-attendance-page .attendance-main-card { padding: 1rem !important; }
+        #daily-attendance-page .attendance-page-header > .d-flex:last-child { width: 100%; }
+        #daily-attendance-page .attendance-toolbar > div:first-child { min-width: 100% !important; max-width: none !important; }
+        #daily-attendance-page .attendance-toolbar > div:last-child { width: 100%; }
+        #daily-attendance-page .attendance-date-navigator { flex: 1 1 auto; justify-content: center; }
+    }
+</style>
+@endpush
+
 @section('content')
-<div class="container-fluid px-0">
+<div class="container-fluid px-0" id="daily-attendance-page">
 
     {{-- Main View Card --}}
-    <div class="card border-0 shadow-sm rounded-4 p-3 p-md-4 mb-4 bg-white">
+    <div class="card attendance-main-card p-3 p-md-4 mb-4 bg-white">
         
         {{-- Header row --}}
-        <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
+        <div class="attendance-page-header d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
             <div class="d-flex align-items-center gap-3">
-                <div class="d-flex align-items-center justify-content-center rounded-3 shadow-xs" 
-                     style="width: 44px; height: 44px; background: #f3e8ff; color: #7e22ce;">
+                <div class="attendance-page-icon d-flex align-items-center justify-content-center shadow-xs">
                     <i class="bi bi-person-badge fs-4"></i>
                 </div>
                 <div>
-                    <h4 class="fw-bold mb-0 text-dark" style="letter-spacing: -0.3px;">Daily Attendance View</h4>
+                    <h1 class="fw-bold mb-0">Daily Attendance</h1>
                     <p class="text-muted small mb-0">Monitor staff punches, GPS locations, and daily activity</p>
                 </div>
             </div>
@@ -44,7 +124,7 @@
         </div>
 
         {{-- Toolbar matching reference design --}}
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-2 border-bottom">
+        <div class="attendance-toolbar d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-2 border-bottom">
             
             {{-- Left Side: Search + Filter --}}
             <div class="d-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0" style="min-width: 280px; max-width: 460px;">
@@ -132,7 +212,7 @@
             <div class="d-flex align-items-center gap-2 flex-wrap">
                 
                 {{-- Date Navigator Pill --}}
-                <div class="d-flex align-items-center bg-white border rounded-pill px-3 py-1 shadow-sm gap-2" style="border-color: #e2e8f0;">
+                <div class="attendance-date-navigator d-flex align-items-center bg-white border rounded-pill px-3 py-1 gap-2">
                     <a href="{{ route('attendance.index', array_merge(request()->query(), ['date' => $prevDate])) }}" 
                        class="text-decoration-none text-secondary px-1 py-1 hover-opacity" 
                        title="Previous Day ({{ $prevDate }})">
@@ -202,7 +282,7 @@
         </div>
 
         {{-- KPI Quick Badges --}}
-        <div class="row g-2 mb-3">
+        <div class="row g-2 mb-3 attendance-kpi-grid">
             <div class="col-6 col-md-3">
                 <div class="p-2 px-3 rounded-3 bg-light border d-flex align-items-center justify-content-between">
                     <span class="small text-muted"><i class="bi bi-check-circle-fill text-success me-1"></i>Present</span>
@@ -238,7 +318,7 @@
 
         {{-- Attendance Table matching image mockup --}}
         <div class="table-responsive rounded-3">
-            <table class="table align-middle mb-0" style="border-collapse: separate; border-spacing: 0;">
+            <table class="table attendance-record-table align-middle mb-0" style="border-collapse: separate; border-spacing: 0;">
                 <thead>
                     <tr class="text-secondary small fw-bold" style="border-bottom: 2px solid #f1f5f9; background: #fafafa;">
                         <th class="ps-3 py-3" style="width: 280px;">NAME</th>

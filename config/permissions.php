@@ -31,6 +31,7 @@ return [
         'quotations' => ['view', 'create', 'edit', 'delete', 'approve'],
         'projects' => ['view', 'create', 'edit', 'delete'],
         'work_orders' => ['view', 'create', 'edit', 'delete'],
+        'pre_requirements' => ['view', 'create', 'edit', 'delete', 'approve'],
         'employees' => ['view', 'create', 'edit', 'delete'],
         'tasks' => ['view', 'create', 'edit', 'delete'],
         'attendance' => ['view', 'create', 'edit', 'delete'],

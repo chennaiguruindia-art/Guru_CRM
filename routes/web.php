@@ -23,6 +23,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PlantController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\PreRequirementController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\PurchaseController;
@@ -218,6 +219,9 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
 
     $resourceWithPerms('projects', ProjectController::class, 'projects');
     $resourceWithPerms('work-orders', WorkOrderController::class, 'work_orders');
+    $resourceWithPerms('pre-requirements', PreRequirementController::class, 'pre_requirements', false);
+    Route::post('/pre-requirements/{preRequirement}/process', [PreRequirementController::class, 'process'])
+        ->name('pre-requirements.process')->middleware('permission:' . $pickPermission('pre_requirements', 'approve'));
 
     // Horticulture Section
     $resourceWithPerms('plants', PlantController::class, 'plants');

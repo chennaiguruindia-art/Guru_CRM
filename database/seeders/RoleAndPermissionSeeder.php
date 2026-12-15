@@ -67,7 +67,7 @@ class RoleAndPermissionSeeder extends Seeder
         // full set anyway so the Roles & Permissions matrix reads correctly.
         //
         // Roles and permissions matrix
-        $superAdminOnly = [];
+        $superAdminOnly = ['pre_requirements.approve'];
 
         // Held by Admin and Super Admin but never by a Field Marketer: the
         // two extra CRM channels and lead conversion. sync() below replaces each role's set

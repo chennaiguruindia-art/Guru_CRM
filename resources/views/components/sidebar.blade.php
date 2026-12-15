@@ -32,7 +32,7 @@
         $allowedGroupKeys = ['crm_clients'];
     }
 
-    $isHrmMode = request()->is('hrm*') || request()->is('employees*') || request()->is('attendance*');
+    $isHrmMode = request()->is('hrm*') || request()->is('employees*') || request()->is('old-employees*') || request()->is('attendance*');
 
     if ($isHrmMode && ($isAdmin || $isSuperAdmin)) {
         $allowedGroupKeys = null;
@@ -90,12 +90,13 @@
                     ['Operation Team Visit', 'bi-person-workspace', 'client_visits.index', ['client_visits*'], 'leads.existing_client'],
                     ['Client', 'bi-people', 'customers.index', ['customers*'], 'customers.view'],
                 ]],
-                ['label' => 'Sales & Projects', 'key' => 'sales_projects', 'icon' => 'bi-briefcase-fill', 'active' => ['estimations*', 'quotations*', 'prospective_details*', 'projects*', 'work-orders*'], 'items' => [
+                ['label' => 'Sales & Projects', 'key' => 'sales_projects', 'icon' => 'bi-briefcase-fill', 'active' => ['estimations*', 'quotations*', 'prospective_details*', 'projects*', 'work-orders*', 'pre-requirements*'], 'items' => [
                     ['Cost Estimations', 'bi-calculator', 'estimations.index', ['estimations*'], 'estimations.view'],
                     ['Quotations', 'bi-file-earmark-text', 'quotations.index', ['quotations*'], 'quotations.view'],
                     ['Prospectors', 'bi-person-lines-fill', 'prospective_details.index', ['prospective_details*'], 'leads.view'],
                     ['Projects', 'bi-kanban', 'projects.index', ['projects*'], 'projects.view'],
                     ['Work Orders', 'bi-card-checklist', 'work-orders.index', ['work-orders*'], 'work_orders.view'],
+                    ['Pre-Requirements', 'bi-clipboard-check', 'pre-requirements.index', ['pre-requirements*'], 'pre_requirements.view'],
                 ]],
             ],
         ],

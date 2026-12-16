@@ -151,11 +151,13 @@ class PreRequirementController extends Controller
         ]);
 
         $imagePath = $preRequirement->payment_image;
+        $imageUploadedAt = $preRequirement->payment_image_uploaded_at;
         if ($request->hasFile('payment_image')) {
             if ($imagePath && Storage::disk('public')->exists($imagePath)) {
                 Storage::disk('public')->delete($imagePath);
             }
             $imagePath = $request->file('payment_image')->store('pre-requirements/payments', 'public');
+            $imageUploadedAt = now();
         }
 
         $isApproved = $validated['status'] === 'Approved';
@@ -164,6 +166,7 @@ class PreRequirementController extends Controller
             'status' => $validated['status'],
             'paid_amount' => $isApproved ? ($validated['paid_amount'] ?? $preRequirement->cost) : null,
             'payment_image' => $imagePath,
+            'payment_image_uploaded_at' => $imageUploadedAt,
             'payment_remarks' => $validated['payment_remarks'] ?? null,
             'approved_by' => $user->id,
             'paid_at' => $isApproved ? now() : null,

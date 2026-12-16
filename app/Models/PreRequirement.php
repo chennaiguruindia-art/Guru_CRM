@@ -19,6 +19,7 @@ class PreRequirement extends Model
         'status',
         'paid_amount',
         'payment_image',
+        'payment_image_uploaded_at',
         'payment_remarks',
         'paid_at',
         'created_by',
@@ -28,6 +29,7 @@ class PreRequirement extends Model
     protected $casts = [
         'requirement_date' => 'date',
         'paid_at' => 'datetime',
+        'payment_image_uploaded_at' => 'datetime',
         'cost' => 'decimal:2',
         'paid_amount' => 'decimal:2',
     ];

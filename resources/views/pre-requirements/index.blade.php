@@ -371,6 +371,9 @@
                         @endif
 
                         @if($item->payment_image)
+                            @php
+                                $proofBaseDate = $item->payment_image_uploaded_at ?? $item->paid_at ?? $item->updated_at;
+                            @endphp
                             <button type="button"
                                 class="btn btn-sm btn-outline-primary mt-1 py-0 px-2"
                                 data-bs-toggle="modal"
@@ -379,6 +382,15 @@
                                 data-image-title="{{ $item->title }}">
                                 <i class="bi bi-image me-1"></i> View Proof
                             </button>
+                            @if($proofBaseDate)
+                                <div class="text-muted mt-1" style="font-size: 0.72rem;">
+                                    Auto-deletes: {{ $proofBaseDate->copy()->addDays(60)->format('d M Y') }}
+                                </div>
+                            @endif
+                        @elseif($item->status === 'Approved' && $item->paid_at && $item->paid_at->lte(now()->subDays(60)))
+                            <div class="text-muted mt-1" style="font-size: 0.72rem;">
+                                <i class="bi bi-clock-history me-1"></i>Proof auto-deleted (60d)
+                            </div>
                         @endif
                     </td>
                     <td class="text-end text-nowrap">

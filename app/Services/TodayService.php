@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Complaint;
+use App\Models\Employee;
 use App\Models\InventoryItem;
 use App\Models\Invoice;
 use App\Models\Lead;
@@ -31,6 +32,7 @@ class TodayService
     {
         $items = [];
 
+        $items = array_merge($items, $this->employeeBirthdays());
         $items = array_merge($items, $this->leadFollowUps());
         $items = array_merge($items, $this->tasks());
         $items = array_merge($items, $this->overdueInvoices());
@@ -194,6 +196,52 @@ class TodayService
                     route('complaints.show', $c),
                     'complaint-' . $c->id,
                 ))->all();
+        });
+    }
+
+    /**
+     * Show today's employee birthdays to Admins and Super Admins.
+     *
+     * @return array<int, array>
+     */
+    private function employeeBirthdays(): array
+    {
+        return $this->safe(function () {
+            $user = auth()->user();
+            if ($user === null || (! $user->hasRole('super-admin') && ! $user->hasRole('admin'))) {
+                return [];
+            }
+
+            $today = now('Asia/Kolkata');
+
+            $query = Employee::with('branch')
+                ->where('status', 'active')
+                ->whereNotNull('dob')
+                ->whereMonth('dob', $today->month)
+                ->whereDay('dob', $today->day);
+
+            if (! $user->hasRole('super-admin') && $user->branch_id) {
+                $query->where('branch_id', $user->branch_id);
+            }
+
+            return $query->orderBy('name')
+                ->get()
+                ->map(fn (Employee $emp) => $this->make(
+                    'birthday',
+                    'bi-cake2-fill',
+                    'info',
+                    'Employee Birthday Today',
+                    $emp->name,
+                    $this->join([
+                        $emp->employee_code,
+                        $emp->designation,
+                        $emp->branch?->name,
+                        'DOB: ' . $emp->dob?->format('d M'),
+                    ]),
+                    route('employees.show', $emp),
+                    'birthday-' . $emp->id . '-' . $today->format('Y-m-d'),
+                ))
+                ->all();
         });
     }
 

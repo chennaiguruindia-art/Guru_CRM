@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\DeviceToken;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Support\Phone;
@@ -52,6 +53,7 @@ class AuthController extends BaseApiController
 
         $deviceName = $request->input('device_name', $request->header('User-Agent', 'MobileApp'));
         $token = $user->createToken($deviceName)->plainTextToken;
+        $this->syncFcmToken($user, $request, $deviceName);
 
         // Log audit event
         AuditLogger::log('api_login', 'authentication', $user->id, null, [
@@ -118,6 +120,7 @@ class AuthController extends BaseApiController
 
         $deviceName = $request->input('device_name', $request->header('User-Agent', 'MobileApp Employee Punch'));
         $token = $user->createToken($deviceName)->plainTextToken;
+        $this->syncFcmToken($user, $request, $deviceName);
 
         $latitude = $request->input('latitude');
         $longitude = $request->input('longitude');
@@ -169,6 +172,12 @@ class AuthController extends BaseApiController
 
         // Revoke the current access token
         $user->currentAccessToken()?->delete();
+
+        if ($fcmToken = $request->input('fcm_token')) {
+            DeviceToken::where('user_id', $user->id)
+                ->where('token', $fcmToken)
+                ->delete();
+        }
 
         AuditLogger::log('api_logout', 'authentication', $user->id, null, [
             'ip' => $request->ip(),
@@ -289,5 +298,31 @@ class AuthController extends BaseApiController
             ] : null,
             'permissions' => $permissions,
         ];
+    }
+
+    /**
+     * Save or refresh an optional FCM device token supplied during mobile login.
+     */
+    private function syncFcmToken(User $user, Request $request, string $deviceName): void
+    {
+        $fcmToken = $request->input('fcm_token');
+        if (! is_string($fcmToken) || trim($fcmToken) === '') {
+            return;
+        }
+
+        $platform = $request->input('platform', 'android');
+        if (! in_array($platform, ['android', 'ios', 'web'], true)) {
+            $platform = 'android';
+        }
+
+        DeviceToken::updateOrCreate(
+            ['token' => trim($fcmToken)],
+            [
+                'user_id' => $user->id,
+                'platform' => $platform,
+                'device_name' => $deviceName,
+                'last_used_at' => now(),
+            ]
+        );
     }
 }

@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\DocumentController;
 use App\Http\Controllers\Api\EmployeeController;
 use App\Http\Controllers\Api\EstimationController;
 use App\Http\Controllers\Api\ExpenseController;
+use App\Http\Controllers\Api\FcmController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\LeadController;
@@ -127,6 +128,15 @@ Route::prefix('v1')->group(function () use ($pickPermission, $apiResourceWithPer
         // App Lookups (metadata, dropdown choices, status choices)
         Route::get('lookups', [LookupController::class, 'index'])->name('api.lookups');
 
+        // ─── Firebase Cloud Messaging (Flutter Mobile Push) ─────────────
+        Route::prefix('fcm')->group(function () {
+            Route::post('token', [FcmController::class, 'registerToken'])->name('api.fcm.register');
+            Route::delete('token', [FcmController::class, 'removeToken'])->name('api.fcm.remove');
+            Route::post('remove-token', [FcmController::class, 'removeToken'])->name('api.fcm.remove_post');
+            Route::get('devices', [FcmController::class, 'devices'])->name('api.fcm.devices');
+            Route::post('test', [FcmController::class, 'sendTest'])->name('api.fcm.test');
+        });
+
         // ─── CRM & Admin API Routes (Strictly Super Admin & Branch Admins ONLY) ───
         Route::middleware(['role:super-admin,admin'])->group(function () use ($pickPermission, $apiResourceWithPerms) {
 
@@ -138,6 +148,7 @@ Route::prefix('v1')->group(function () use ($pickPermission, $apiResourceWithPer
         Route::get('search', SearchController::class)->name('api.search');
         Route::get('notifications', NotificationController::class)->name('api.notifications');
         Route::post('notifications/mark-read', [NotificationController::class, 'markAsRead'])->name('api.notifications.mark_read');
+        Route::post('fcm/send', [FcmController::class, 'send'])->name('api.fcm.send');
 
         // ─── CRM & Clients ──────────────────────────────────────────────
         $apiResourceWithPerms('leads', LeadController::class, 'leads');

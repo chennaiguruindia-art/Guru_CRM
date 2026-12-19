@@ -63,6 +63,11 @@ class User extends Authenticatable
         return $this->belongsToMany(Role::class);
     }
 
+    public function deviceTokens(): HasMany
+    {
+        return $this->hasMany(DeviceToken::class);
+    }
+
     /**
      * The staff profile backing this login — carries the branch assignment.
      */

@@ -154,29 +154,43 @@
 
                             <div class="col-md-6">
                                 <label class="form-label small fw-semibold text-secondary">Employee Name (Handled By)</label>
-                                <input type="text" name="employee_name" list="employee-list" class="form-control @error('employee_name') is-invalid @enderror"
-                                       value="{{ old('employee_name', auth()->user()?->name) }}"
-                                       placeholder="Employee name who approached">
-                                <datalist id="employee-list">
-                                    @foreach($users as $user)
-                                        <option value="{{ $user->name }}">{{ $user->email }}</option>
+                                @php $selectedEmp = old('employee_name', auth()->user()?->name); @endphp
+                                <select name="employee_name" class="form-select @error('employee_name') is-invalid @enderror">
+                                    <option value="">-- Select Employee --</option>
+                                    @foreach($employeeDropdown ?? [] as $key => $val)
+                                        @if(is_array($val))
+                                            <optgroup label="{{ $key }}">
+                                                @foreach($val as $empOpt)
+                                                    <option value="{{ $empOpt }}" @selected($selectedEmp === $empOpt)>{{ $empOpt }}</option>
+                                                @endforeach
+                                            </optgroup>
+                                        @else
+                                            <option value="{{ $val }}" @selected($selectedEmp === $val)>{{ $val }}</option>
+                                        @endif
                                     @endforeach
-                                </datalist>
+                                </select>
                                 @error('employee_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                         @else
                             {{-- Standard Cold Call / General Visit --}}
                             <div class="col-12">
                                 <label class="form-label small fw-semibold text-secondary">Employee Name (Spoke with Lead / Handled By)</label>
-                                <input type="text" name="employee_name" list="employee-list" class="form-control @error('employee_name') is-invalid @enderror"
-                                       value="{{ old('employee_name', auth()->user()?->name) }}"
-                                       placeholder="Type employee name who spoke with lead">
-                                <datalist id="employee-list">
-                                    @foreach($users as $user)
-                                        <option value="{{ $user->name }}">{{ $user->email }}</option>
+                                @php $selectedEmp = old('employee_name', auth()->user()?->name); @endphp
+                                <select name="employee_name" class="form-select @error('employee_name') is-invalid @enderror">
+                                    <option value="">-- Select Employee --</option>
+                                    @foreach($employeeDropdown ?? [] as $key => $val)
+                                        @if(is_array($val))
+                                            <optgroup label="{{ $key }}">
+                                                @foreach($val as $empOpt)
+                                                    <option value="{{ $empOpt }}" @selected($selectedEmp === $empOpt)>{{ $empOpt }}</option>
+                                                @endforeach
+                                            </optgroup>
+                                        @else
+                                            <option value="{{ $val }}" @selected($selectedEmp === $val)>{{ $val }}</option>
+                                        @endif
                                     @endforeach
-                                </datalist>
-                                <div class="form-text">Type employee name directly, or select from suggestions.</div>
+                                </select>
+                                <div class="form-text">Select the branch employee handling this visit.</div>
                                 @error('employee_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-md-6">
@@ -291,6 +305,12 @@
                         <input type="date" name="follow_up_date" id="follow_up_date"
                                class="form-control @error('follow_up_date') is-invalid @enderror"
                                value="{{ old('follow_up_date') }}">
+                        <div class="form-check mt-2">
+                            <input class="form-check-input no-followup-checkbox" type="checkbox" name="no_followup" value="1" id="no_followup_check" @checked(old('no_followup'))>
+                            <label class="form-check-label small text-secondary fw-medium" for="no_followup_check">
+                                No next follow-up required (clear follow-up)
+                            </label>
+                        </div>
                         <div class="form-text">Optional. Pick a date if a follow-up visit is required.</div>
                         @error('follow_up_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
@@ -348,6 +368,12 @@
                         <input type="date" name="follow_up_date" id="follow_up_date"
                                class="form-control @error('follow_up_date') is-invalid @enderror"
                                value="{{ old('follow_up_date') }}">
+                        <div class="form-check mt-2">
+                            <input class="form-check-input no-followup-checkbox" type="checkbox" name="no_followup" value="1" id="no_followup_check" @checked(old('no_followup'))>
+                            <label class="form-check-label small text-secondary fw-medium" for="no_followup_check">
+                                No next follow-up required (clear follow-up)
+                            </label>
+                        </div>
                         <div class="form-text">Optional. If the customer agreed on a follow-up date, pick it here. On that date, an alert reminder will notify you automatically.</div>
                         @error('follow_up_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
@@ -381,5 +407,22 @@
             preview.src = '';
         }
     }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const cb = document.getElementById('no_followup_check');
+        const dateInput = document.getElementById('follow_up_date');
+        if (cb && dateInput) {
+            cb.addEventListener('change', function () {
+                if (this.checked) {
+                    dateInput.value = '';
+                }
+            });
+            dateInput.addEventListener('input', function () {
+                if (this.value) {
+                    cb.checked = false;
+                }
+            });
+        }
+    });
 </script>
 @endpush

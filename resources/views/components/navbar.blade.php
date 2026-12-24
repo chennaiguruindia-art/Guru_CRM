@@ -67,17 +67,24 @@
         </div>
 
         <!-- User Profile Dropdown -->
+        @php
+            $navUserLabel = auth()->check()
+                ? (auth()->user()->hasRole('admin') && ! auth()->user()->hasRole('super-admin')
+                    ? auth()->user()->role_name
+                    : auth()->user()->name)
+                : 'User';
+        @endphp
         <div class="dropdown">
             <button class="btn btn-light d-flex align-items-center gap-2 p-1 pe-2 rounded-pill border" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                 <div class="navbar-user-avatar" style="width: 28px; height: 28px; font-size: 0.8rem;">
-                    {{ auth()->check() ? auth()->user()->initials : 'U' }}
+                    {{ strtoupper(substr($navUserLabel, 0, 2)) }}
                 </div>
-                <span class="d-none d-md-inline small fw-medium text-dark">{{ auth()->check() ? auth()->user()->name : 'User' }}</span>
+                <span class="d-none d-md-inline small fw-medium text-dark">{{ $navUserLabel }}</span>
                 <i class="bi bi-chevron-down small text-muted"></i>
             </button>
             <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
                 <li class="px-3 py-2 border-bottom">
-                    <div class="fw-semibold text-dark">{{ auth()->check() ? auth()->user()->name : 'Guest' }}</div>
+                    <div class="fw-semibold text-dark">{{ $navUserLabel }}</div>
                     <div class="small text-muted">{{ auth()->check() ? auth()->user()->email : '' }}</div>
                     <div class="badge bg-soft-success text-success mt-1">{{ auth()->check() ? auth()->user()->role_name : 'Staff' }}</div>
                 </li>

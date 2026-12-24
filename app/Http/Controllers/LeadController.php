@@ -301,7 +301,9 @@ class LeadController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'email']);
 
-        return view('leads.create', compact('source', 'channel', 'users'));
+        $employeeDropdown = $this->branchEmployeeOptions($request->user()?->branchId(), $request->user());
+
+        return view('leads.create', compact('source', 'channel', 'users', 'employeeDropdown'));
     }
 
     public function store(LeadRequest $request): RedirectResponse|JsonResponse
@@ -311,6 +313,9 @@ class LeadController extends Controller
         }
 
         $data = $request->validated();
+        if ($request->boolean('no_followup')) {
+            $data['follow_up_date'] = null;
+        }
         $branchId = auth()->user()->branchId();
         $source = $request->input('source') ?: ($data['source'] ?? Lead::DEFAULT_SOURCE);
         $data['branch_id'] = $branchId;
@@ -639,13 +644,61 @@ class LeadController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'email']);
 
-        return view('leads.edit', compact('lead', 'users'));
+        $employeeDropdown = $this->branchEmployeeOptions($lead->branch_id ?? auth()->user()?->branchId(), auth()->user());
+
+        return view('leads.edit', compact('lead', 'users', 'employeeDropdown'));
+    }
+
+    /**
+     * Branch-scoped employee dropdown options for CRM Leads/Visits.
+     *
+     * @return array<string, list<string>>|list<string>
+     */
+    private function branchEmployeeOptions(?int $branchId, ?User $authUser): array
+    {
+        $branchMap = [
+            'chennai' => ['Ponnarasi', 'Hirdesh'],
+            'bangalore' => ['Yamuna', 'Keerthana', 'Evans', 'Punith', 'Jai Sankar'],
+            'coimbatore' => ['Sathish', 'Kabin'],
+        ];
+
+        if ($branchId) {
+            $branch = Branch::find($branchId);
+            $label = strtolower(trim(($branch?->location ?: $branch?->name) ?? ''));
+            foreach ($branchMap as $key => $names) {
+                if ($label !== '' && str_contains($label, $key)) {
+                    return $names;
+                }
+            }
+
+            $dbNames = User::where('status', 'active')
+                ->where('branch_id', $branchId)
+                ->orderBy('name')
+                ->pluck('name')
+                ->all();
+
+            return $dbNames;
+        }
+
+        // Super Admin with no single branch: return grouped options by branch
+        if ($authUser && $authUser->hasRole('super-admin')) {
+            return [
+                'Chennai' => $branchMap['chennai'],
+                'Bangalore' => $branchMap['bangalore'],
+                'Coimbatore' => $branchMap['coimbatore'],
+            ];
+        }
+
+        return [];
     }
 
     public function update(LeadRequest $request, Lead $lead): RedirectResponse|JsonResponse
     {
         $oldValues = $lead->toArray();
         $data = $request->validated();
+        if ($request->boolean('no_followup')) {
+            $data['follow_up_date'] = null;
+        }
         $data['priority'] ??= $lead->priority ?? 'Medium';
 
         if ($request->has('employee_name')) {

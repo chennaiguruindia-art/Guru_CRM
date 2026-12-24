@@ -303,9 +303,21 @@
                 </div>
                 <span class="user-status-dot" title="Online"></span>
             </div>
+            @php
+                $displayUserTitle = auth()->check()
+                    ? (auth()->user()->hasRole('admin') && ! auth()->user()->hasRole('super-admin')
+                        ? auth()->user()->role_name
+                        : auth()->user()->name)
+                    : 'Administrator';
+                $displayUserSub = auth()->check()
+                    ? (auth()->user()->hasRole('admin') && ! auth()->user()->hasRole('super-admin')
+                        ? 'Branch Admin'
+                        : auth()->user()->role_name)
+                    : 'Super Admin';
+            @endphp
             <div class="user-details overflow-hidden flex-grow-1">
-                <div class="user-name text-truncate">{{ auth()->check() ? auth()->user()->name : 'Administrator' }}</div>
-                <div class="user-role text-truncate">{{ auth()->check() ? auth()->user()->role_name : 'Super Admin' }}</div>
+                <div class="user-name text-truncate">{{ $displayUserTitle }}</div>
+                <div class="user-role text-truncate">{{ $displayUserSub }}</div>
             </div>
             <form method="POST" action="{{ route('logout') }}" class="m-0">
                 @csrf

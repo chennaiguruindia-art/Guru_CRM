@@ -199,16 +199,18 @@
                 {{-- Monthly Salary --}}
                 <div class="col-12 col-md-6">
                     <label class="form-label small fw-semibold text-secondary">
-                        Monthly Gross Salary / CTC (₹)
+                        Monthly Gross Salary / CTC (₹) <span class="text-danger">*</span>
                     </label>
                     <div class="input-group">
                         <span class="input-group-text bg-light border-end-0 text-muted fw-bold">₹</span>
                         <input type="number" 
                                step="0.01" 
+                               min="1"
                                name="monthly_salary" 
                                id="grossSalaryInput"
                                class="form-control border-start-0 @error('salary') is-invalid @enderror" 
-                               value="{{ old('monthly_salary', old('salary', $employee->salary)) }}">
+                               value="{{ old('monthly_salary', old('salary', $employee->salary)) }}"
+                               required>
                     </div>
                     @error('salary') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                 </div>
@@ -300,14 +302,15 @@
                 {{-- Date of Joining --}}
                 <div class="col-12 col-md-6">
                     <label class="form-label small fw-semibold text-secondary">
-                        Date of Joining
+                        Date of Joining <span class="text-danger">*</span>
                     </label>
                     <div class="input-group">
                         <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-calendar-check"></i></span>
                         <input type="date" 
                                name="date_of_joining" 
                                class="form-control border-start-0 @error('joining_date') is-invalid @enderror" 
-                               value="{{ old('date_of_joining', old('joining_date', $employee->joining_date?->toDateString())) }}">
+                               value="{{ old('date_of_joining', old('joining_date', $employee->joining_date?->toDateString())) }}"
+                               required>
                     </div>
                     @error('joining_date') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                 </div>

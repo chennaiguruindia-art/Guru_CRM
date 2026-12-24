@@ -205,7 +205,15 @@ class User extends Authenticatable
 
     public function getRoleNameAttribute(): string
     {
-        return $this->roles->first()?->name ?? 'User';
+        $baseRole = $this->roles->first()?->name ?? 'User';
+        if ($this->hasRole('admin') && ! $this->hasRole('super-admin')) {
+            $branch = $this->branch ?? $this->employee?->branch;
+            if ($branch) {
+                return ($branch->display_name ?: $branch->name) . ' Admin';
+            }
+        }
+
+        return $baseRole;
     }
 
     public function getInitialsAttribute(): string

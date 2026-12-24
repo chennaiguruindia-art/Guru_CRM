@@ -1,25 +1,25 @@
 <!-- Top Navbar Component -->
 <header class="top-navbar d-flex align-items-center justify-content-between">
     <!-- Left: Mobile Sidebar Toggle & Page Title Breadcrumb -->
-    <div class="d-flex align-items-center gap-3">
-        <button id="sidebar-toggle" class="btn btn-outline-secondary btn-sm d-lg-none" type="button" aria-label="Toggle navigation">
+    <div class="d-flex align-items-center gap-2 gap-md-3 min-w-0">
+        <button id="sidebar-toggle" class="btn btn-outline-secondary btn-sm d-lg-none flex-shrink-0" type="button" aria-label="Toggle navigation">
             <i class="bi bi-list fs-5"></i>
         </button>
-        <div class="d-none d-md-flex align-items-center gap-2">
+        <div class="d-none d-md-flex align-items-center gap-2 text-truncate">
             <span class="badge bg-soft-success text-success px-2 py-1">
                 <i class="bi bi-flower2 me-1"></i> Horticulture ERP
             </span>
             <span class="text-muted small">&bull;</span>
-            <span class="text-secondary small fw-medium">{{ auth()->user()?->branchLabel() ?? 'All branches' }}</span>
+            <span class="text-secondary small fw-medium text-truncate">{{ auth()->user()?->branchLabel() ?? 'All branches' }}</span>
         </div>
 
         @if(auth()->check() && (auth()->user()->hasRole('admin') || auth()->user()->hasRole('super-admin')))
-            <div class="btn-group btn-group-sm p-1 bg-light rounded-pill border ms-1 shadow-xs">
-                <a href="{{ route('dashboard') }}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ !request()->is('hrm*') && !request()->is('employees*') && !request()->is('old-employees*') && !request()->is('attendance*') ? 'btn-success text-white shadow-sm' : 'text-secondary' }}">
-                    <i class="bi bi-briefcase-fill me-1"></i> CRM
+            <div class="btn-group btn-group-sm p-1 bg-light rounded-pill border ms-0 ms-sm-1 shadow-xs flex-shrink-0">
+                <a href="{{ route('dashboard') }}" class="btn btn-sm rounded-pill px-2 px-sm-3 py-1 fw-semibold {{ !request()->is('hrm*') && !request()->is('employees*') && !request()->is('old-employees*') && !request()->is('attendance*') ? 'btn-success text-white shadow-sm' : 'text-secondary' }}" style="font-size: clamp(0.72rem, 2.6vw, 0.84rem);">
+                    <i class="bi bi-briefcase-fill me-1"></i>CRM
                 </a>
-                <a href="{{ route('hrm.dashboard') }}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ request()->is('hrm*') || request()->is('employees*') || request()->is('old-employees*') || request()->is('attendance*') ? 'btn-success text-white shadow-sm' : 'text-secondary' }}">
-                    <i class="bi bi-people-fill me-1"></i> HRM Portal
+                <a href="{{ route('hrm.dashboard') }}" class="btn btn-sm rounded-pill px-2 px-sm-3 py-1 fw-semibold {{ request()->is('hrm*') || request()->is('employees*') || request()->is('old-employees*') || request()->is('attendance*') ? 'btn-success text-white shadow-sm' : 'text-secondary' }}" style="font-size: clamp(0.72rem, 2.6vw, 0.84rem);">
+                    <i class="bi bi-people-fill me-1"></i>HRM<span class="d-none d-sm-inline"> Portal</span>
                 </a>
             </div>
         @endif

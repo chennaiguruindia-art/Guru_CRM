@@ -191,7 +191,7 @@
         </nav>
 
         <!-- Main Content Wrapper -->
-        <div id="content-wrapper" class="flex-grow-1 d-flex flex-column min-vh-100">
+        <div id="content-wrapper" class="flex-grow-1 d-flex flex-column min-vh-100 min-w-0">
             <!-- Top Navbar -->
             <header class="top-navbar bg-white border-bottom shadow-sm px-3 py-2 d-flex align-items-center justify-content-between sticky-top">
                 <div class="d-flex align-items-center gap-2">
@@ -260,7 +260,7 @@
             </header>
 
             <!-- Main Page Content Area -->
-            <main class="flex-grow-1 p-3 p-md-4">
+            <main class="flex-grow-1 app-main">
                 <!-- Flash Alerts -->
                 @if(session('success'))
                     <div class="alert alert-success alert-dismissible fade show shadow-sm d-flex align-items-center gap-2 mb-3" role="alert">

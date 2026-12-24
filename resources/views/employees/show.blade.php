@@ -27,7 +27,7 @@
     </div>
     <div class="card-body p-4">
         <div class="row g-3">
-            <div class="col-sm-6"><label class="text-muted small d-block">Employee Code (Portal Login ID)</label><span class="fw-semibold text-success font-monospace fs-6">{{ $employee->employee_code }}</span></div>
+            <div class="col-sm-6"><label class="text-muted small d-block">Employee Code</label><span class="fw-semibold text-success font-monospace fs-6">{{ $employee->employee_code }}</span></div>
             <div class="col-sm-6"><label class="text-muted small d-block">Branch</label><span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">{{ $employee->branch?->name ?? 'No Branch' }}</span></div>
             <div class="col-sm-6"><label class="text-muted small d-block">Designation / Role</label><span class="fw-semibold text-dark">{{ $employee->designation }}</span></div>
             <div class="col-sm-6"><label class="text-muted small d-block">Phone</label><span class="fw-semibold">{{ $employee->phone }}</span></div>
@@ -46,9 +46,48 @@
             <div class="col-sm-6"><label class="text-muted small d-block">Joining Date</label><span>{{ $employee->joining_date?->format('d M Y') ?? '—' }}</span></div>
             <div class="col-sm-6"><label class="text-muted small d-block">Monthly Salary</label><span class="fw-semibold text-dark">₹{{ number_format($employee->salary, 2) }}</span></div>
             <div class="col-sm-6">
+                <label class="text-muted small d-block">Paid Leave Balance (Individual Quota)</label>
+                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 font-monospace fw-bold">
+                    {{ fmod((float)($employee->paid_leave_balance ?? 0), 1) == 0 ? (int)($employee->paid_leave_balance ?? 0) : ($employee->paid_leave_balance ?? 0) }}
+                    /
+                    {{ fmod((float)($employee->paid_leave_total ?? 18), 1) == 0 ? (int)($employee->paid_leave_total ?? 18) : ($employee->paid_leave_total ?? 18) }} days remaining
+                </span>
+            </div>
+            <div class="col-sm-6">
+                <label class="text-muted small d-block">Portal Login Password</label>
+                @if($employee->hasPortalPassword())
+                    @php $plainPw = $employee->portal_password_plain; @endphp
+                    <div class="d-flex align-items-center gap-2 flex-wrap mt-1">
+                        @if($plainPw !== null)
+                            <div class="d-inline-flex align-items-center gap-2 bg-light border rounded px-2 py-1 font-monospace small">
+                                <span id="show-emp-pw-text" data-password="{{ e($plainPw) }}" data-visible="0">••••••••</span>
+                                <button type="button" id="show-emp-pw-toggle" class="btn btn-link btn-sm p-0 text-secondary" title="Show/Hide Password" style="line-height: 1;">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                                <button type="button" id="show-emp-pw-copy" class="btn btn-link btn-sm p-0 text-success" data-password="{{ e($plainPw) }}" title="Copy Password" style="line-height: 1;">
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                            </div>
+                        @else
+                            <span class="badge bg-success-subtle text-success border border-success-subtle">Password Set</span>
+                        @endif
+                        @if(auth()->user()?->hasAnyRole(['super-admin', 'admin']))
+                            <form action="{{ route('employees.reset-password', $employee) }}" method="POST" class="d-inline" onsubmit="return confirm('Reset portal password for {{ $employee->name }}? They will be asked to create a new password on their next login.');">
+                                @csrf
+                                <button type="submit" class="btn btn-sm btn-outline-warning py-0 px-2">
+                                    <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Password
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+                @else
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle mt-1">Not Set Yet (Employee will create on first login)</span>
+                @endif
+            </div>
+            <div class="col-sm-6">
                 <label class="text-muted small d-block">System Login Account</label>
                 @if($employee->user)
-                    <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-circle me-1"></i>Active (Username: {{ $employee->user->username ?? $employee->employee_code }})</span>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-circle me-1"></i>Active ({{ $employee->name }})</span>
                 @else
                     <span class="badge bg-secondary-subtle text-secondary border">No system login</span>
                 @endif
@@ -208,3 +247,39 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const toggle = document.getElementById('show-emp-pw-toggle');
+    const text = document.getElementById('show-emp-pw-text');
+    const copy = document.getElementById('show-emp-pw-copy');
+    if (toggle && text) {
+        toggle.addEventListener('click', function () {
+            const icon = this.querySelector('i');
+            if (text.dataset.visible === '1') {
+                text.textContent = '••••••••';
+                text.dataset.visible = '0';
+                icon.className = 'bi bi-eye';
+            } else {
+                text.textContent = text.dataset.password;
+                text.dataset.visible = '1';
+                icon.className = 'bi bi-eye-slash';
+            }
+        });
+    }
+    if (copy) {
+        copy.addEventListener('click', async function () {
+            try {
+                await navigator.clipboard.writeText(this.dataset.password || '');
+                const icon = this.querySelector('i');
+                if (icon) {
+                    icon.className = 'bi bi-check2';
+                    setTimeout(() => { icon.className = 'bi bi-clipboard'; }, 1200);
+                }
+            } catch (e) {}
+        });
+    }
+});
+</script>
+@endpush

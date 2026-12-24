@@ -254,39 +254,95 @@ class PortalController extends BaseApiController
 
         AttendanceRuleService::autoCheckOutPendingAttendances($employee->id);
 
-        $selectedMonth = $request->input('month', now()->format('Y-m'));
-        $dateObj = Carbon::createFromFormat('Y-m', $selectedMonth) ?: now();
-        $startOfMonth = $dateObj->copy()->startOfMonth()->toDateString();
-        $endOfMonth = $dateObj->copy()->endOfMonth()->toDateString();
+        $selectedMonth = $request->input('month', now('Asia/Kolkata')->format('Y-m'));
+        try {
+            $dateObj = Carbon::createFromFormat('Y-m', $selectedMonth, 'Asia/Kolkata');
+        } catch (\Throwable) {
+            $dateObj = now('Asia/Kolkata');
+            $selectedMonth = $dateObj->format('Y-m');
+        }
 
-        $query = Attendance::where('employee_id', $employee->id)
-            ->whereBetween('date', [$startOfMonth, $endOfMonth])
-            ->orderBy('date', 'desc');
+        $startOfMonth = $dateObj->copy()->startOfMonth();
+        $endOfMonth = $dateObj->copy()->endOfMonth();
+        $today = now('Asia/Kolkata')->startOfDay();
+        $lastVisibleDay = $dateObj->isSameMonth($today) ? min($today->day, $dateObj->daysInMonth) : ($dateObj->gt($today) ? 0 : $dateObj->daysInMonth);
 
-        $perPage = min((int) $request->input('per_page', 31), 100);
-        $paginator = $query->paginate($perPage);
+        $recordsByDate = Attendance::where('employee_id', $employee->id)
+            ->whereBetween('date', [$startOfMonth->toDateString(), $endOfMonth->toDateString()])
+            ->get()
+            ->keyBy(fn ($a) => Carbon::parse($a->date)->toDateString());
 
-        // Also calculate monthly summary
-        $allMonth = Attendance::where('employee_id', $employee->id)
-            ->whereBetween('date', [$startOfMonth, $endOfMonth])
-            ->get();
+        $paidHolidays = \App\Models\Holiday::forMonth($selectedMonth, $employee->branch_id, true);
+
+        $calendarDays = [];
+        $presentCount = 0;
+        $halfDayCount = 0;
+        $absentCount = 0;
+        $leaveCount = 0;
+        $holidayCount = 0;
+
+        for ($day = $lastVisibleDay; $day >= 1; $day--) {
+            $d = $dateObj->copy()->day($day)->startOfDay();
+            $dateKey = $d->toDateString();
+            $att = $recordsByDate->get($dateKey);
+
+            if ($att) {
+                if ($att->status === 'Present') $presentCount++;
+                elseif ($att->status === 'Half-Day') $halfDayCount++;
+                elseif ($att->status === 'Leave') $leaveCount++;
+                elseif ($att->status === 'Absent') $absentCount++;
+
+                $calendarDays[] = $att;
+            } elseif ($d->isSunday()) {
+                $holidayCount++;
+                $calendarDays[] = [
+                    'date' => $dateKey,
+                    'check_in' => null,
+                    'check_out' => null,
+                    'is_auto_checkout' => false,
+                    'status' => 'Sunday',
+                    'notes' => 'Weekly Off (Paid)',
+                ];
+            } elseif ($holiday = $paidHolidays->get($dateKey)) {
+                $holidayCount++;
+                $calendarDays[] = [
+                    'date' => $dateKey,
+                    'check_in' => null,
+                    'check_out' => null,
+                    'is_auto_checkout' => false,
+                    'status' => 'Holiday',
+                    'notes' => $holiday->title . ' (Paid Holiday)',
+                ];
+            } else {
+                $absentCount++;
+                $calendarDays[] = [
+                    'date' => $dateKey,
+                    'check_in' => null,
+                    'check_out' => null,
+                    'is_auto_checkout' => false,
+                    'status' => 'Absent',
+                    'notes' => 'No punch recorded',
+                ];
+            }
+        }
 
         return response()->json([
             'success' => true,
             'message' => 'Personal attendance history retrieved',
-            'data' => $paginator->items(),
+            'data' => $calendarDays,
             'pagination' => [
-                'current_page' => $paginator->currentPage(),
-                'last_page' => $paginator->lastPage(),
-                'per_page' => $paginator->perPage(),
-                'total' => $paginator->total(),
+                'current_page' => 1,
+                'last_page' => 1,
+                'per_page' => count($calendarDays),
+                'total' => count($calendarDays),
             ],
             'summary' => [
                 'month' => $selectedMonth,
-                'present' => $allMonth->where('status', 'Present')->count(),
-                'half_day' => $allMonth->where('status', 'Half-Day')->count(),
-                'absent' => $allMonth->where('status', 'Absent')->count(),
-                'leave' => $allMonth->where('status', 'Leave')->count(),
+                'present' => $presentCount,
+                'half_day' => $halfDayCount,
+                'absent' => $absentCount,
+                'leave' => $leaveCount,
+                'holidays_sundays' => $holidayCount,
             ],
         ]);
     }
@@ -520,6 +576,16 @@ class PortalController extends BaseApiController
         AttendanceRuleService::autoCheckOutPendingAttendances($employee->id);
 
         $selectedMonth = $request->input('month', now('Asia/Kolkata')->format('Y-m'));
+        $isApproved = \App\Models\EmployeeMonthlyAttendance::isMonthApprovedForEmployee($employee->id, $selectedMonth);
+
+        if (! $isApproved) {
+            return $this->errorResponse(
+                "Currently don't have access. Payslip will open only after Monthly Attendance is approved.",
+                403,
+                ['payslip_locked' => true, 'month' => $selectedMonth]
+            );
+        }
+
         $currentPayslip = \App\Http\Controllers\PortalController::getPayslipForMonth($employee, $selectedMonth);
 
         // Build list of recent 12 months for selector
@@ -566,6 +632,14 @@ class PortalController extends BaseApiController
         AttendanceRuleService::autoCheckOutPendingAttendances($employee->id);
 
         $month = $request->input('month', now('Asia/Kolkata')->format('Y-m'));
+        if (! \App\Models\EmployeeMonthlyAttendance::isMonthApprovedForEmployee($employee->id, $month)) {
+            return $this->errorResponse(
+                "Currently don't have access. Payslip will open only after Monthly Attendance is approved.",
+                403,
+                ['payslip_locked' => true, 'month' => $month]
+            );
+        }
+
         $payslip = \App\Http\Controllers\PortalController::getPayslipForMonth($employee, $month);
 
         if (! $payslip) {

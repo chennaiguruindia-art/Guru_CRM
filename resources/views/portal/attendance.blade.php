@@ -89,6 +89,10 @@
                                 <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Half-Day</span>
                             @elseif($item->status === 'Leave')
                                 <span class="badge bg-info-subtle text-info border border-info-subtle">Leave</span>
+                            @elseif($item->status === 'Sunday')
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Sunday (Paid)</span>
+                            @elseif($item->status === 'Holiday')
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Holiday (Paid)</span>
                             @else
                                 <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Absent</span>
                             @endif

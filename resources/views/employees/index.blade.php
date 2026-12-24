@@ -158,11 +158,11 @@
         <i class="bi bi-key-fill fs-5 text-success"></i>
         <h6 class="mb-0 fw-bold text-success">HRM Portal Login Account Created!</h6>
     </div>
-    <p class="small text-muted mb-2">Share these credentials with the employee so they can sign in to their HRM Portal:</p>
+    <p class="small text-muted mb-2">Employee registered. They can sign in with their <strong>Employee Name</strong> and create their own password on first login:</p>
     <div class="p-3 bg-white rounded border d-inline-block small font-monospace">
-        <div><strong class="text-secondary">Login ID (Employee Code):</strong> <span class="text-success fw-bold">{{ session('login_credentials.username') }}</span></div>
+        <div><strong class="text-secondary">Employee Code:</strong> <span class="text-success fw-bold">{{ session('login_credentials.username') }}</span></div>
         <div><strong class="text-secondary">Mobile Number:</strong> <span>{{ session('login_credentials.phone') }}</span></div>
-        <div><strong class="text-secondary">Password:</strong> <span class="text-danger fw-bold">{{ session('login_credentials.password') }}</span></div>
+        <div><strong class="text-secondary">Portal Password:</strong> <span class="text-muted">Created by employee on first login</span></div>
     </div>
 </div>
 @endif
@@ -187,6 +187,9 @@
                     @endif
                     <th>Branch</th>
                     <th>Phone</th>
+                    @if(!($showDisabled ?? false))
+                    <th>Portal Password</th>
+                    @endif
                     @if($showDisabled ?? false)
                     <th>Joining Date</th>
                     <th>Ending Date</th>
@@ -214,6 +217,28 @@
                     @endif
                     <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ $emp->branch?->name ?? '—' }}</span></td>
                     <td class="small">{{ $emp->phone }}</td>
+                    @if(!($showDisabled ?? false))
+                    <td class="small text-nowrap">
+                        @if($emp->hasPortalPassword())
+                            @php $plainPw = $emp->portal_password_plain; @endphp
+                            @if($plainPw !== null)
+                                <div class="d-inline-flex align-items-center gap-1 bg-light border rounded px-2 py-1 font-monospace">
+                                    <span class="emp-pw-text" data-password="{{ e($plainPw) }}" data-visible="0">••••••••</span>
+                                    <button type="button" class="btn btn-link btn-sm p-0 text-secondary emp-pw-toggle" title="Show/Hide Password" style="line-height: 1;">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-link btn-sm p-0 text-success emp-pw-copy" data-password="{{ e($plainPw) }}" title="Copy Password" style="line-height: 1;">
+                                        <i class="bi bi-clipboard"></i>
+                                    </button>
+                                </div>
+                            @else
+                                <span class="badge bg-secondary-subtle text-secondary border">Set</span>
+                            @endif
+                        @else
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Not Set Yet</span>
+                        @endif
+                    </td>
+                    @endif
                     @if($showDisabled ?? false)
                     <td class="small text-nowrap">{{ $emp->joining_date ? $emp->joining_date->format('d M Y') : '—' }}</td>
                     <td class="small text-nowrap text-danger fw-semibold">{{ $emp->deleted_at ? $emp->deleted_at->timezone('Asia/Kolkata')->format('d M Y') : '—' }}</td>
@@ -262,7 +287,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="9" class="text-center py-5">
+                    <td colspan="10" class="text-center py-5">
                         @if($showDisabled ?? false)
                             <i class="bi bi-person-x fs-1 text-muted d-block mb-2"></i>
                             <span class="text-muted">No old / disabled employees found.</span>
@@ -282,3 +307,39 @@
 </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.emp-pw-toggle').forEach(btn => {
+        btn.addEventListener('click', function () {
+            const span = this.closest('div').querySelector('.emp-pw-text');
+            const icon = this.querySelector('i');
+            if (!span) return;
+            if (span.dataset.visible === '1') {
+                span.textContent = '••••••••';
+                span.dataset.visible = '0';
+                icon.className = 'bi bi-eye';
+            } else {
+                span.textContent = span.dataset.password;
+                span.dataset.visible = '1';
+                icon.className = 'bi bi-eye-slash';
+            }
+        });
+    });
+
+    document.querySelectorAll('.emp-pw-copy').forEach(btn => {
+        btn.addEventListener('click', async function () {
+            try {
+                await navigator.clipboard.writeText(this.dataset.password || '');
+                const icon = this.querySelector('i');
+                if (icon) {
+                    icon.className = 'bi bi-check2';
+                    setTimeout(() => { icon.className = 'bi bi-clipboard'; }, 1200);
+                }
+            } catch (e) {}
+        });
+    });
+});
+</script>
+@endpush

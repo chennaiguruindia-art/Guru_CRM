@@ -350,21 +350,68 @@
         </div>
     </div>
     @else
-    <div class="card border shadow-sm bg-white p-5 text-center no-print d-print-none">
+    <div class="card border-0 shadow-sm bg-white p-5 text-center rounded-4 no-print d-print-none">
         <div class="mb-3">
-            <i class="bi bi-calendar-x text-muted" style="font-size: 3rem;"></i>
+            <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-warning-subtle text-warning-emphasis" style="width:68px;height:68px;">
+                <i class="bi bi-lock-fill fs-2"></i>
+            </span>
         </div>
-        <h5 class="fw-bold text-dark">No Payslip Available for {{ \Carbon\Carbon::parse($selectedMonth . '-01')->format('F Y') }}</h5>
-        <p class="text-muted small mb-3">
-            Your official joining date is <strong>{{ $employee?->joining_date?->format('d M Y') ?? '—' }}</strong>.<br>
-            Salary calculations and payslips begin from your joining month onwards.
-        </p>
+        @if(! ($isAttendanceApproved ?? false))
+            <h5 class="fw-bold text-dark">Currently don't have access</h5>
+            <p class="text-muted small mb-3 mx-auto" style="max-width:460px;">
+                Your payslip for <strong>{{ \Carbon\Carbon::parse($selectedMonth . '-01')->format('F Y') }}</strong> is not available yet.<br>
+                It will open only after Monthly Attendance is approved by your Branch Admin &amp; Super Admin.
+            </p>
+        @else
+            <h5 class="fw-bold text-dark">No Payslip Available for {{ \Carbon\Carbon::parse($selectedMonth . '-01')->format('F Y') }}</h5>
+            <p class="text-muted small mb-3">
+                Your official joining date is <strong>{{ $employee?->joining_date?->format('d M Y') ?? '—' }}</strong>.<br>
+                Salary calculations and payslips begin from your joining month onwards.
+            </p>
+        @endif
         <div>
-            <a href="{{ route('portal.payslips') }}" class="btn btn-sm btn-success">
-                <i class="bi bi-arrow-left me-1"></i>View Current Month ({{ now('Asia/Kolkata')->format('F Y') }})
+            <a href="{{ route('portal.dashboard') }}" class="btn btn-sm btn-success rounded-pill px-4">
+                <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
             </a>
         </div>
     </div>
+
+    {{-- Popup Notification Modal --}}
+    <div class="modal fade no-print d-print-none" id="portalPayslipLockedModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="modal-header border-0 bg-warning-subtle py-3">
+                    <h6 class="modal-title fw-bold text-warning-emphasis mb-0">
+                        <i class="bi bi-shield-lock-fill me-2"></i>Access Restricted
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4 text-center">
+                    <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-warning-subtle text-warning-emphasis mb-3" style="width:56px;height:56px;">
+                        <i class="bi bi-lock-fill fs-3"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">Currently don't have access</h5>
+                    <p class="text-muted small mb-0">
+                        {{ session('payslip_locked') ?: ('Your payslip for ' . \Carbon\Carbon::parse($selectedMonth . '-01')->format('F Y') . ' will open only after Monthly Attendance is approved by Branch Admin & Super Admin.') }}
+                    </p>
+                </div>
+                <div class="modal-footer border-0 bg-light justify-content-center py-3">
+                    <button type="button" class="btn btn-success btn-sm rounded-pill px-4" data-bs-dismiss="modal">OK</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @push('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const modalEl = document.getElementById('portalPayslipLockedModal');
+            if (modalEl && typeof bootstrap !== 'undefined') {
+                new bootstrap.Modal(modalEl).show();
+            }
+        });
+    </script>
+    @endpush
     @endif
 </div>
 

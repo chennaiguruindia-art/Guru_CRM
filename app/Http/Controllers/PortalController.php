@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Attendance;
 use App\Models\Employee;
+use App\Models\EmployeeMonthlyAttendance;
 use App\Models\Payslip;
 use App\Services\AttendanceRuleService;
 use App\Services\AuditLogger;
@@ -294,7 +295,7 @@ class PortalController extends Controller
     }
 
     /**
-     * Full attendance history for this employee
+     * Full attendance history for this employee (all calendar days up to today / month end).
      */
     public function attendance(Request $request): View
     {
@@ -302,20 +303,79 @@ class PortalController extends Controller
         $employee = $user->employee ?? Employee::with('branch')->where('user_id', $user->id)->first();
 
         $selectedMonth = $request->input('month', now('Asia/Kolkata')->format('Y-m'));
-        $dateObj = Carbon::createFromFormat('Y-m', $selectedMonth, 'Asia/Kolkata') ?: now('Asia/Kolkata');
-        $startOfMonth = $dateObj->copy()->startOfMonth()->toDateString();
-        $endOfMonth = $dateObj->copy()->endOfMonth()->toDateString();
+        try {
+            $dateObj = Carbon::createFromFormat('Y-m', $selectedMonth, 'Asia/Kolkata');
+        } catch (\Throwable) {
+            $dateObj = now('Asia/Kolkata');
+            $selectedMonth = $dateObj->format('Y-m');
+        }
 
-        $attendances = collect();
-        if ($employee) {
+        $startOfMonth = $dateObj->copy()->startOfMonth();
+        $endOfMonth = $dateObj->copy()->endOfMonth();
+        $today = now('Asia/Kolkata')->startOfDay();
+        $lastVisibleDay = $dateObj->isSameMonth($today) ? min($today->day, $dateObj->daysInMonth) : ($dateObj->gt($today) ? 0 : $dateObj->daysInMonth);
+
+        $calendarDays = collect();
+        if ($employee && $lastVisibleDay > 0) {
             AttendanceRuleService::autoCheckOutPendingAttendances($employee->id);
 
-            $attendances = Attendance::where('employee_id', $employee->id)
-                ->whereBetween('date', [$startOfMonth, $endOfMonth])
-                ->orderBy('date', 'desc')
-                ->paginate(31)
-                ->withQueryString();
+            $recordsByDate = Attendance::where('employee_id', $employee->id)
+                ->whereBetween('date', [$startOfMonth->toDateString(), $endOfMonth->toDateString()])
+                ->get()
+                ->keyBy(fn ($a) => Carbon::parse($a->date)->toDateString());
+
+            $paidHolidays = \App\Models\Holiday::forMonth($selectedMonth, $employee->branch_id, true);
+
+            for ($day = $lastVisibleDay; $day >= 1; $day--) {
+                $d = $dateObj->copy()->day($day)->startOfDay();
+                $dateKey = $d->toDateString();
+                $att = $recordsByDate->get($dateKey);
+
+                if ($att) {
+                    $calendarDays->push((object) [
+                        'date' => $dateKey,
+                        'check_in' => $att->check_in,
+                        'check_out' => $att->check_out,
+                        'is_auto_checkout' => (bool) $att->is_auto_checkout,
+                        'status' => $att->status,
+                        'notes' => $att->notes,
+                        'is_sunday' => $d->isSunday(),
+                    ]);
+                } elseif ($d->isSunday()) {
+                    $calendarDays->push((object) [
+                        'date' => $dateKey,
+                        'check_in' => null,
+                        'check_out' => null,
+                        'is_auto_checkout' => false,
+                        'status' => 'Sunday',
+                        'notes' => 'Weekly Off (Paid)',
+                        'is_sunday' => true,
+                    ]);
+                } elseif ($holiday = $paidHolidays->get($dateKey)) {
+                    $calendarDays->push((object) [
+                        'date' => $dateKey,
+                        'check_in' => null,
+                        'check_out' => null,
+                        'is_auto_checkout' => false,
+                        'status' => 'Holiday',
+                        'notes' => $holiday->title . ' (Paid Holiday)',
+                        'is_sunday' => false,
+                    ]);
+                } else {
+                    $calendarDays->push((object) [
+                        'date' => $dateKey,
+                        'check_in' => null,
+                        'check_out' => null,
+                        'is_auto_checkout' => false,
+                        'status' => 'Absent',
+                        'notes' => 'No punch recorded',
+                        'is_sunday' => false,
+                    ]);
+                }
+            }
         }
+
+        $attendances = $calendarDays;
 
         return view('portal.attendance', compact('employee', 'attendances', 'selectedMonth'));
     }
@@ -519,7 +579,9 @@ class PortalController extends Controller
             $currentDate->subMonth();
         }
 
+        $isAttendanceApproved = false;
         if ($employee) {
+            $isAttendanceApproved = EmployeeMonthlyAttendance::isMonthApprovedForEmployee($employee->id, $selectedMonth);
             $currentPayslip = $this->getPayslipForMonth($employee, $selectedMonth);
             $allPayslips = Payslip::where('employee_id', $employee->id)
                 ->orderBy('salary_month', 'desc')
@@ -531,20 +593,26 @@ class PortalController extends Controller
             'currentPayslip',
             'allPayslips',
             'selectedMonth',
-            'availableMonths'
+            'availableMonths',
+            'isAttendanceApproved'
         ));
     }
 
     /**
      * Standalone / Print view of a specific month's payslip
      */
-    public function showPayslip(Request $request, string $month): View
+    public function showPayslip(Request $request, string $month): View|RedirectResponse
     {
         $user = $request->user();
         $employee = $user->employee ?? Employee::with('branch')->where('user_id', $user->id)->first();
 
         if (! $employee) {
             abort(404, 'Employee record not found.');
+        }
+
+        if (! EmployeeMonthlyAttendance::isMonthApprovedForEmployee($employee->id, $month)) {
+            return redirect()->route('portal.payslips', ['month' => $month])
+                ->with('payslip_locked', "Currently don't have access. Payslip will open only after Monthly Attendance is approved.");
         }
 
         $payslip = $this->getPayslipForMonth($employee, $month);
@@ -565,6 +633,11 @@ class PortalController extends Controller
 
         if (! $employee) {
             abort(404, 'Employee record not found.');
+        }
+
+        if (! EmployeeMonthlyAttendance::isMonthApprovedForEmployee($employee->id, $month)) {
+            return redirect()->route('portal.payslips', ['month' => $month])
+                ->with('payslip_locked', "Currently don't have access. Payslip will open only after Monthly Attendance is approved.");
         }
 
         $payslip = $this->getPayslipForMonth($employee, $month);
@@ -607,6 +680,16 @@ class PortalController extends Controller
         $endOfMonth = $date->copy()->endOfMonth();
         $totalDaysInMonth = $date->daysInMonth;
         $isCurrentMonth = ($salaryMonth === now('Asia/Kolkata')->format('Y-m'));
+
+        // Payslip is strictly locked until Monthly Attendance is Final Approved
+        $approvedMonthly = EmployeeMonthlyAttendance::where('employee_id', $employee->id)
+            ->where('month', $salaryMonth)
+            ->where('approval_status', EmployeeMonthlyAttendance::STATUS_APPROVED)
+            ->first();
+
+        if (! $approvedMonthly) {
+            return null;
+        }
 
         // If payslip is already manually customized/saved by Admin, or past month, return it directly
         $existingPayslip = Payslip::where('employee_id', $employee->id)
@@ -680,11 +763,9 @@ class PortalController extends Controller
         $monthEnded = now('Asia/Kolkata')->greaterThanOrEqualTo($endOfMonth->copy()->endOfDay());
         $paymentStatus = $monthEnded ? 'Paid' : 'In Progress';
 
-        // Total Days Present = Actual punches (worked days + approved leave) + Sundays (paid holidays)
-        $totalDaysPresent = max(0, (float) ($workedDays + $paidSundays));
-
-        // LOP Days = Calendar Days in Month - Total Days Present
-        $totalLopDays = max(0, (float) ($totalDaysInMonth - $totalDaysPresent));
+        // Use exact approved Paid Days & LOP Days from approved Monthly Attendance
+        $totalDaysPresent = (float) $approvedMonthly->paid_days;
+        $totalLopDays = (float) $approvedMonthly->lop_days;
 
         // Monthly Salary & Component Breakdown (Form XXVIII: Basic, DA, Bonus, Leave Encashment, Other Allowance)
         $monthlyGrossSalary = (float) ($employee->salary > 0 ? $employee->salary : 20000.00);

@@ -70,51 +70,115 @@ class AuthController extends BaseApiController
     }
 
     /**
-     * Mobile Employee Punch Login: accepts employee_code (e.g. EMP-0001 or 1).
-     * No password required, directly issues Sanctum token for the linked user.
+     * Mobile Employee Punch Login: accepts employee `name` (or `employee_name`),
+     * optional `branch_id` (when duplicate names exist), and `password`
+     * (first-time setup with `password_confirmation` if no password exists yet).
+     * Employee ID (`employee_code`) login has been removed.
      */
     public function employeeLogin(Request $request): JsonResponse
     {
         $request->validate([
-            'employee_code' => ['required', 'string', 'max:50'],
+            'name' => ['required_without:employee_name', 'nullable', 'string', 'max:255'],
+            'employee_name' => ['required_without:name', 'nullable', 'string', 'max:255'],
+            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'password' => ['nullable', 'string'],
+            'password_confirmation' => ['nullable', 'string'],
             'device_name' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $rawCode = trim($request->input('employee_code'));
+        $rawName = trim((string) ($request->input('name') ?? $request->input('employee_name')));
+        $normalizedName = mb_strtolower(preg_replace('/\s+/', ' ', $rawName));
 
-        $employee = \App\Models\Employee::whereRaw('LOWER(employee_code) = ?', [strtolower($rawCode)])
-            ->orWhere('employee_code', 'EMP-' . str_pad($rawCode, 4, '0', STR_PAD_LEFT))
-            ->first();
+        $query = \App\Models\Employee::with('branch')
+            ->whereRaw('LOWER(TRIM(name)) = ?', [$normalizedName]);
 
-        if (! $employee) {
-            return $this->errorResponse('Invalid Employee ID: "' . $rawCode . '". Please check with your branch admin.', 422, [
-                'employee_code' => ['Invalid Employee ID. Please check with your branch admin.'],
+        if ($request->filled('branch_id')) {
+            $query->where('branch_id', $request->input('branch_id'));
+        }
+
+        $matches = $query->get();
+
+        if ($matches->isEmpty()) {
+            return $this->errorResponse('No employee found with name "' . $rawName . '". Please check with your branch admin.', 422, [
+                'name' => ['No employee found with this name.'],
             ]);
         }
 
-        if ($employee->status !== 'active') {
+        $activeMatches = $matches->where('status', 'active')->values();
+        if ($activeMatches->isEmpty()) {
             return $this->errorResponse('This employee account is currently inactive.', 403);
         }
 
-        if (! $employee->user_id) {
-            $sanitizedCode = strtolower(preg_replace('/[^a-zA-Z0-9_\.]/', '-', $employee->employee_code));
-            $email = $employee->email ?: ($sanitizedCode . '@horti.local');
-            $user = \App\Models\User::firstOrCreate(
-                ['email' => $email],
-                [
-                    'name' => $employee->name,
-                    'username' => $employee->employee_code,
-                    'phone' => \App\Support\Phone::normalize($employee->phone) ?: '0000000000',
-                    'password' => \Illuminate\Support\Str::random(12),
-                    'status' => 'active',
-                ]
-            );
-            $user->assignRole('employee');
-            $employee->update(['user_id' => $user->id]);
+        if ($activeMatches->count() > 1) {
+            $branches = $activeMatches->pluck('branch')->filter()->unique('id')->values()->map(fn ($b) => [
+                'id' => $b->id,
+                'name' => $b->name,
+                'code' => $b->code,
+                'display_name' => $b->display_name,
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Multiple employees share this name. Please select your branch.',
+                'data' => [
+                    'requires_branch_selection' => true,
+                    'branches' => $branches,
+                ],
+            ], 409);
+        }
+
+        /** @var \App\Models\Employee $employee */
+        $employee = $activeMatches->first();
+        $hasPassword = $employee->hasPortalPassword();
+
+        // First-time password setup
+        if (! $hasPassword) {
+            if (! $request->filled('password')) {
+                return $this->successResponse([
+                    'requires_password_setup' => true,
+                    'requires_password' => false,
+                    'employee_name' => $employee->name,
+                    'branch' => $employee->branch ? [
+                        'id' => $employee->branch->id,
+                        'name' => $employee->branch->name,
+                        'display_name' => $employee->branch->display_name,
+                    ] : null,
+                ], 'First-time login: please create your password.');
+            }
+
+            $request->validate([
+                'password' => ['required', 'string', 'min:4', 'max:100', 'confirmed'],
+            ]);
+
+            $user = $employee->setPortalPassword($request->input('password'));
+
+            AuditLogger::log('employee_first_password_set', 'employee_portal', $user->id, null, [
+                'ip' => $request->ip(),
+                'employee_id' => $employee->id,
+                'name' => $employee->name,
+                'branch_id' => $employee->branch_id,
+                'channel' => 'api',
+            ]);
         } else {
-            $user = \App\Models\User::find($employee->user_id);
-            if (! $user) {
-                return $this->errorResponse('Linked user profile not found.', 422);
+            // Returning employee password verification
+            if (! $request->filled('password')) {
+                return $this->successResponse([
+                    'requires_password_setup' => false,
+                    'requires_password' => true,
+                    'employee_name' => $employee->name,
+                    'branch' => $employee->branch ? [
+                        'id' => $employee->branch->id,
+                        'name' => $employee->branch->name,
+                        'display_name' => $employee->branch->display_name,
+                    ] : null,
+                ], 'Please enter your password.');
+            }
+
+            $user = $employee->ensurePortalUser();
+            if (! Hash::check($request->input('password'), $user->password)) {
+                return $this->errorResponse('Incorrect password. Please try again or ask your branch admin to reset it.', 401, [
+                    'password' => ['Incorrect password.'],
+                ]);
             }
         }
 
@@ -134,7 +198,7 @@ class AuthController extends BaseApiController
 
         AuditLogger::log('api_employee_login', 'authentication', $user->id, null, [
             'ip' => $request->ip(),
-            'employee_code' => $employee->employee_code,
+            'employee_id' => $employee->id,
             'name' => $employee->name,
             'device' => $deviceName,
             'latitude' => $latitude,

@@ -33,6 +33,13 @@ Route::middleware('guest')->group(function () {
     Route::post('employee-login', [AuthenticatedSessionController::class, 'employeeLogin'])
         ->middleware('throttle:15,1')
         ->name('employee.login');
+
+    Route::post('employee-login/set-password', [AuthenticatedSessionController::class, 'setEmployeeFirstPassword'])
+        ->middleware('throttle:15,1')
+        ->name('employee.login.set_password');
+
+    Route::post('employee-login/reset', [AuthenticatedSessionController::class, 'resetEmployeeLoginStep'])
+        ->name('employee.login.reset');
 });
 
 Route::middleware('auth')->group(function () {

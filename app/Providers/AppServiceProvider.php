@@ -57,8 +57,8 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('employee-login', function (Request $request) {
-            $code = (string) $request->input('employee_code');
-            return Limit::perMinute(20)->by($code . '|' . $request->ip());
+            $name = strtolower(trim((string) $request->input('employee_name', $request->input('name'))));
+            return Limit::perMinute(20)->by($name . '|' . $request->ip());
         });
 
         RateLimiter::for('global-web', function (Request $request) {

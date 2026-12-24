@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\EmployeeMonthlyAttendance;
 use App\Models\Holiday;
+use App\Services\AuditLogger;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,7 +49,7 @@ class EmployeeMonthlyAttendanceController extends Controller
         EmployeeMonthlyAttendance::syncForMonth($selectedMonth, $selectedBranchId);
 
         // Fetch records from employee_monthly_attendances table
-        $query = EmployeeMonthlyAttendance::with(['employee', 'user', 'branchModel'])
+        $query = EmployeeMonthlyAttendance::with(['employee', 'user', 'branchModel', 'branchApprover', 'superAdminApprover'])
             ->where('month', $selectedMonth);
 
         if ($selectedBranchId) {
@@ -70,6 +71,10 @@ class EmployeeMonthlyAttendanceController extends Controller
             return $this->exportExcel($records, $detailsByEmployee, $monthCarbon, $selectedMonth);
         }
 
+        $canApproveMonth = EmployeeMonthlyAttendance::canApproveMonth($selectedMonth);
+        $approvalOpensDate = EmployeeMonthlyAttendance::approvalOpensDateLabel($selectedMonth);
+        $isSuperAdmin = $user && $user->hasRole('super-admin');
+
         return view('hrm.monthly-attendance', compact(
             'records',
             'detailsByEmployee',
@@ -77,7 +82,10 @@ class EmployeeMonthlyAttendanceController extends Controller
             'selectedBranchId',
             'branches',
             'canSeeAll',
-            'monthCarbon'
+            'monthCarbon',
+            'canApproveMonth',
+            'approvalOpensDate',
+            'isSuperAdmin'
         ));
     }
 
@@ -275,6 +283,11 @@ class EmployeeMonthlyAttendanceController extends Controller
                 'Total Half-Days',
                 'Total Leave',
                 'Total Absent',
+                'Paid Leave Balance',
+                'Approved Paid Leave',
+                'LOP Days',
+                'Final Paid Days',
+                'Approval Status',
                 'No. of Permissions',
                 'Monthly Work Hours (hrs)',
                 'Leave Dates',
@@ -304,6 +317,11 @@ class EmployeeMonthlyAttendanceController extends Controller
                     $det['half_day_count'] ?? 0,
                     $det['leave_count'] ?? 0,
                     $row->total_absent,
+                    $row->isApproved() ? ($row->paid_leave_balance_snapshot ?? 0) : ($row->employee?->paid_leave_balance ?? 0),
+                    $row->approved_paid_leave_days,
+                    $row->lop_days,
+                    $row->isApproved() ? $row->paid_days : '-',
+                    ucfirst(str_replace('_', ' ', $row->approval_status ?? 'pending')),
                     $row->no_of_permission,
                     number_format((float) ($det['monthly_work_hours'] ?? 0), 2),
                     ! empty($det['leave_dates']) ? implode(', ', $det['leave_dates']) : 'None',
@@ -321,6 +339,90 @@ class EmployeeMonthlyAttendanceController extends Controller
 
             fclose($handle);
         }, 200, $headers);
+    }
+
+    /**
+     * Step 1 (Branch Admin) or Step 2 Final Approval (Super Admin) for a monthly attendance row.
+     * Approval is only unlocked after the month has ended (e.g. Jan 1 for December).
+     */
+    public function approveRow(Request $request, EmployeeMonthlyAttendance $record): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user && $user->hasAnyRole(['super-admin', 'admin']), 403, 'Unauthorized.');
+
+        $isSuperAdmin = $user->hasRole('super-admin');
+
+        if (! $isSuperAdmin && (int) $record->branch_id !== (int) $user->branchId()) {
+            abort(403, 'You can only approve attendance for your own branch.');
+        }
+
+        if (! EmployeeMonthlyAttendance::canApproveMonth($record->month)) {
+            $opensOn = EmployeeMonthlyAttendance::approvalOpensDateLabel($record->month);
+            return back()->with('error', "Monthly attendance approval for {$record->month} is locked until the month ends. Approval opens on {$opensOn}.");
+        }
+
+        if ($record->isApproved()) {
+            return back()->with('error', "Attendance for {$record->user_name} ({$record->month}) is already approved & locked.");
+        }
+
+        $validated = $request->validate([
+            'approved_paid_leave_days' => ['required', 'numeric', 'min:0'],
+            'approval_remarks' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $employee = $record->employee;
+        $availableBalance = (float) ($employee?->paid_leave_balance ?? 0);
+        $maxAllowed = min((float) $record->total_absent, $availableBalance);
+        $requested = (float) $validated['approved_paid_leave_days'];
+
+        if ($requested > $maxAllowed + 0.0001) {
+            return back()->with('error', "Approved Paid Leave cannot exceed {$maxAllowed} days (Absent: {$record->total_absent}, Balance: {$availableBalance}).");
+        }
+
+        if ($isSuperAdmin) {
+            $record->applyFinalApproval($user, $requested, $validated['approval_remarks'] ?? null);
+
+            AuditLogger::log('monthly_attendance_final_approve', 'employee_monthly_attendances', $record->id, null, [
+                'employee_id' => $record->employee_id,
+                'month' => $record->month,
+                'approved_paid_leave_days' => $record->approved_paid_leave_days,
+                'lop_days' => $record->lop_days,
+                'paid_days' => $record->paid_days,
+            ]);
+
+            return back()->with('success', "Final approved & locked for {$record->user_name}: {$record->approved_paid_leave_days} Paid Leave day(s), {$record->lop_days} LOP day(s).");
+        }
+
+        // Branch Admin: Step 1 approval (does not deduct balance yet)
+        $record->applyBranchApproval($user, $requested, $validated['approval_remarks'] ?? null);
+
+        AuditLogger::log('monthly_attendance_branch_approve', 'employee_monthly_attendances', $record->id, null, [
+            'employee_id' => $record->employee_id,
+            'month' => $record->month,
+            'proposed_paid_leave_days' => $record->approved_paid_leave_days,
+            'projected_lop_days' => $record->lop_days,
+        ]);
+
+        return back()->with('success', "Branch approval submitted for {$record->user_name} ({$record->approved_paid_leave_days} Paid Leave, {$record->lop_days} LOP). Waiting for Super Admin final approval.");
+    }
+
+    /**
+     * Reopen a locked/approved monthly attendance record (Super Admin only).
+     * Refunds deducted paid leave days back to the employee's balance.
+     */
+    public function reopen(Request $request, EmployeeMonthlyAttendance $record): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user && $user->hasRole('super-admin'), 403, 'Only Super Admin can reopen approved attendance.');
+
+        $record->reopen();
+
+        AuditLogger::log('monthly_attendance_reopen', 'employee_monthly_attendances', $record->id, null, [
+            'employee_id' => $record->employee_id,
+            'month' => $record->month,
+        ]);
+
+        return back()->with('success', "Attendance for {$record->user_name} ({$record->month}) reopened. Any deducted paid leave balance has been refunded.");
     }
 
     /**

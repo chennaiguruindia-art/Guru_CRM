@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Services\FcmService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Log;
 
 class Holiday extends Model
 {
@@ -148,5 +150,68 @@ class Holiday extends Model
         }
 
         $attQuery->delete();
+    }
+
+    /**
+     * Send FCM push notification to active employees affected by this holiday.
+     *
+     * @param  string  $mode  'announced' or 'today'
+     * @return array{sent: int, failed: int}
+     */
+    public function notifyEmployees(string $mode = 'announced'): array
+    {
+        try {
+            $fcm = app(FcmService::class);
+            if (! $fcm->isConfigured()) {
+                return ['sent' => 0, 'failed' => 0];
+            }
+
+            $empQuery = Employee::where('status', 'active')
+                ->whereNotNull('user_id');
+
+            if ($this->branch_id) {
+                $empQuery->where('branch_id', $this->branch_id);
+            }
+
+            $userIds = $empQuery->pluck('user_id')->unique()->values()->all();
+            if (empty($userIds)) {
+                return ['sent' => 0, 'failed' => 0];
+            }
+
+            $dateCarbon = Carbon::parse($this->date, 'Asia/Kolkata');
+            $formattedDate = $dateCarbon->format('d M Y');
+            $dateStr = $dateCarbon->toDateString();
+
+            if ($mode === 'today' || ($mode === 'announced' && $dateCarbon->isToday())) {
+                $title = 'Today is a Holiday! 🎉';
+                $body = $this->is_paid
+                    ? "Today ({$formattedDate}) is {$this->title}. Enjoy your Paid Holiday!"
+                    : "Today ({$formattedDate}) is {$this->title}. Enjoy your holiday!";
+                $type = $mode === 'today' ? 'holiday_today' : 'holiday_announced';
+            } else {
+                $title = "Holiday Announced: {$this->title}";
+                $body = "Holiday declared on {$formattedDate} ({$this->title}).";
+                $type = 'holiday_announced';
+            }
+
+            $result = $fcm->sendToUsers($userIds, $title, $body, [
+                'type' => $type,
+                'holiday_id' => (string) $this->id,
+                'date' => $dateStr,
+                'title' => $this->title,
+            ]);
+
+            return [
+                'sent' => (int) ($result['sent'] ?? 0),
+                'failed' => (int) ($result['failed'] ?? 0),
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('Holiday FCM notification failed: ' . $e->getMessage(), [
+                'holiday_id' => $this->id,
+                'mode' => $mode,
+            ]);
+
+            return ['sent' => 0, 'failed' => 0];
+        }
     }
 }

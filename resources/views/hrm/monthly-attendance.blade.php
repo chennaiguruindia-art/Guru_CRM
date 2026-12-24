@@ -179,6 +179,10 @@
     $monthlyPresentTotal = (float) $records->sum('total_present');
     $monthlyAbsentTotal = (float) $records->sum('total_absent');
     $monthlyPermissionTotal = (int) $records->sum('no_of_permission');
+    $monthlyLopTotal = (float) $records->sum('lop_days');
+    $pendingCount = $records->filter(fn ($r) => $r->isPending())->count();
+    $branchApprovedCount = $records->filter(fn ($r) => $r->isBranchApproved())->count();
+    $finalApprovedCount = $records->filter(fn ($r) => $r->isApproved())->count();
 @endphp
 <div class="container-fluid px-0" id="monthly-attendance-page">
     <div class="ma-hero mb-4">
@@ -278,27 +282,70 @@
         </div>
     </div>
 
+    {{-- Corporate Approval Window Banner --}}
+    @if(! $canApproveMonth)
+        <div class="alert border-0 shadow-sm mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2"
+             style="background:#fffbeb;border-left:4px solid #d97706 !important;border-radius:14px;">
+            <div class="d-flex align-items-center gap-3">
+                <span class="d-inline-flex align-items-center justify-content-center rounded-3 bg-warning-subtle text-warning-emphasis flex-shrink-0" style="width:40px;height:40px;">
+                    <i class="bi bi-lock-fill fs-5"></i>
+                </span>
+                <div>
+                    <div class="fw-bold text-dark small">Month-End Approval Locked</div>
+                    <div class="text-muted small">
+                        {{ $monthCarbon->format('F Y') }} is still in progress. Two-step approval (Branch Admin &rarr; Super Admin) opens on <strong>{{ $approvalOpensDate }}</strong>.
+                    </div>
+                </div>
+            </div>
+            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-2">
+                Opens {{ $approvalOpensDate }}
+            </span>
+        </div>
+    @else
+        <div class="alert border-0 shadow-sm mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2"
+             style="background:#f0fdf4;border-left:4px solid #16a34a !important;border-radius:14px;">
+            <div class="d-flex align-items-center gap-3">
+                <span class="d-inline-flex align-items-center justify-content-center rounded-3 bg-success-subtle text-success flex-shrink-0" style="width:40px;height:40px;">
+                    <i class="bi bi-shield-check fs-5"></i>
+                </span>
+                <div>
+                    <div class="fw-bold text-dark small">Approval Window Open &middot; {{ $monthCarbon->format('F Y') }}</div>
+                    <div class="text-muted small">
+                        Step 1: Branch Admin enters Paid Leave days &amp; approves &nbsp;&rarr;&nbsp; Step 2: Super Admin finalizes, deducts Paid Leave balance &amp; locks LOP for Payslips.
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-2">Pending: {{ $pendingCount }}</span>
+                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-3 py-2">Branch Approved: {{ $branchApprovedCount }}</span>
+                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2">Final Approved: {{ $finalApprovedCount }}</span>
+            </div>
+        </div>
+    @endif
+
     <div class="card ma-table-card">
         <div class="card-header ma-table-heading d-flex justify-content-between align-items-center">
             <div>
-                <div class="fw-bold text-dark"><i class="bi bi-table me-2 text-success"></i>Attendance Records</div>
-                <div class="small text-muted mt-1">{{ $records->count() }} employees · {{ $monthCarbon->format('F Y') }}</div>
+                <div class="fw-bold text-dark"><i class="bi bi-table me-2 text-success"></i>Monthly Attendance &amp; Leave Approval</div>
+                <div class="small text-muted mt-1">{{ $records->count() }} employees &middot; {{ $monthCarbon->format('F Y') }} &middot; Total LOP: <strong class="text-danger">{{ number_format($monthlyLopTotal, fmod($monthlyLopTotal, 1) == 0 ? 0 : 1) }}</strong> days</div>
             </div>
             <span class="badge bg-light text-secondary border rounded-pill px-3 py-2">{{ $monthCarbon->format('M Y') }}</span>
         </div>
 
         <div class="table-responsive">
-            <table class="table ma-attendance-table table-hover align-middle mb-0">
+            <table class="table ma-attendance-table table-hover align-middle mb-0" style="min-width:1180px;">
                 <thead>
                     <tr class="text-uppercase small fw-bold">
-                        <th style="width: 75px;">User ID</th>
                         <th>Employee</th>
-                        <th>Emp Code</th>
-                        <th class="text-center text-success">Total Present</th>
-                        <th class="text-center text-danger">Total Absent</th>
-                        <th class="text-center text-warning">No. of Permission</th>
-                        <th class="text-center text-primary">Monthly Work Hrs</th>
-                        <th>Branch</th>
+                        <th class="text-center text-success">Present</th>
+                        <th class="text-center text-danger">Absent</th>
+                        <th class="text-center text-warning">Perm.</th>
+                        <th class="text-center text-primary">Work Hrs</th>
+                        <th class="text-center">PL Balance</th>
+                        <th class="text-center" style="width:140px;">Approved PL</th>
+                        <th class="text-center text-danger">LOP Days</th>
+                        <th class="text-center">Approval Status</th>
+                        <th class="text-end pe-3" style="width:200px;">Action</th>
                     </tr>
                 </thead>
             <tbody>
@@ -308,57 +355,141 @@
                             'monthly_work_hours' => 0,
                             'days' => [],
                         ];
+                        $isFinal = $row->isApproved();
+                        $isBranchOk = $row->isBranchApproved();
+                        $empBalance = $isFinal
+                            ? (float) ($row->paid_leave_balance_snapshot ?? ($row->employee?->paid_leave_balance ?? 0))
+                            : (float) ($row->employee?->paid_leave_balance ?? 0);
+                        $empTotal = (float) ($row->employee?->paid_leave_total ?? 18);
+                        $maxAllowedPl = min((float) $row->total_absent, (float) ($row->employee?->paid_leave_balance ?? 0));
+                        $currentApprovedPl = (float) $row->approved_paid_leave_days;
+                        $currentLop = $isFinal || $isBranchOk
+                            ? (float) $row->lop_days
+                            : max(0.0, (float) $row->total_absent - $currentApprovedPl);
+                        $canEditThisRow = $canApproveMonth && ! $isFinal && ($isSuperAdmin || ! $isBranchOk);
+                        $formId = 'approve-form-' . $row->id;
                     @endphp
-                    <tr>
-                        <td class="font-monospace fw-semibold text-secondary">
-                            #{{ $row->user_id ?? '—' }}
-                        </td>
+                    <tr class="{{ $isFinal ? 'table-success bg-opacity-10' : '' }}" data-absent="{{ $row->total_absent }}" data-balance="{{ $empBalance }}">
                         <td>
                             <div class="fw-bold text-dark">{{ $row->user_name }}</div>
-                            <small class="text-muted">{{ $row->employee?->designation ?? 'Staff' }}</small>
-                        </td>
-                        <td>
-                            <a href="{{ route('employees.show', $row->employee_id) }}" class="fw-bold text-success font-monospace text-decoration-none">
-                                {{ $row->employee_code }}
-                            </a>
+                            <div class="small text-muted d-flex align-items-center gap-2 flex-wrap">
+                                <a href="{{ route('employees.show', $row->employee_id) }}" class="fw-semibold text-success font-monospace text-decoration-none">{{ $row->employee_code }}</a>
+                                <span>&middot;</span>
+                                <span>{{ $row->branch ?: '—' }}</span>
+                            </div>
                         </td>
                         <td class="text-center">
-                            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fs-6 fw-bold">
+                            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill fw-bold">
                                 {{ fmod($row->total_present, 1) == 0 ? (int)$row->total_present : $row->total_present }}
                             </span>
                         </td>
                         <td class="text-center">
-                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 rounded-pill fs-6 fw-bold">
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 rounded-pill fw-bold">
                                 {{ fmod($row->total_absent, 1) == 0 ? (int)$row->total_absent : $row->total_absent }}
                             </span>
                         </td>
                         <td class="text-center">
-                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2 rounded-pill fs-6 fw-bold">
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 rounded-pill fw-bold">
                                 {{ $row->no_of_permission }}
                             </span>
                         </td>
                         <td class="text-center">
-                            <div class="fw-bold text-primary font-monospace fs-6">
-                                {{ number_format($det['monthly_work_hours'], 2) }} hrs
+                            <div class="fw-bold text-primary font-monospace small">
+                                {{ number_format($det['monthly_work_hours'], 2) }}h
                             </div>
                             <button type="button"
-                                    class="btn btn-sm btn-outline-primary px-2 py-1 mt-1 view-daily-hrs-btn ma-daily-hours-btn"
+                                    class="btn btn-sm btn-outline-primary px-2 py-0 mt-1 view-daily-hrs-btn ma-daily-hours-btn"
                                     data-name="{{ $row->user_name }}"
                                     data-code="{{ $row->employee_code }}"
                                     data-total-hrs="{{ number_format($det['monthly_work_hours'], 2) }}"
                                     data-days='@json(array_values($det["days"]))'>
-                                <i class="bi bi-clock-history me-1"></i>Daily Hrs
+                                <i class="bi bi-clock-history me-1"></i>Daily
                             </button>
                         </td>
-                        <td>
-                            <span class="badge ma-branch-badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
-                                <i class="bi bi-geo-alt-fill me-1"></i>{{ $row->branch ?: '—' }}
+                        <td class="text-center">
+                            <div class="fw-bold text-dark font-monospace">{{ fmod($empBalance, 1) == 0 ? (int)$empBalance : $empBalance }} <span class="text-muted fw-normal small">/ {{ fmod($empTotal, 1) == 0 ? (int)$empTotal : $empTotal }}</span></div>
+                            @if($isFinal)
+                                <div class="text-success" style="font-size:0.7rem;">After: {{ fmod((float)($row->employee?->paid_leave_balance ?? 0), 1) == 0 ? (int)($row->employee?->paid_leave_balance ?? 0) : ($row->employee?->paid_leave_balance ?? 0) }}</div>
+                            @else
+                                <div class="text-muted ma-remaining-preview" style="font-size:0.7rem;">After: {{ fmod(max(0, $empBalance - $currentApprovedPl), 1) == 0 ? (int)max(0, $empBalance - $currentApprovedPl) : max(0, $empBalance - $currentApprovedPl) }}</div>
+                            @endif
+                        </td>
+                        <td class="text-center">
+                            @if($canEditThisRow)
+                                <form id="{{ $formId }}" method="POST" action="{{ route('hrm.monthly_attendance.approve', $row) }}">
+                                    @csrf
+                                    <input type="number"
+                                           name="approved_paid_leave_days"
+                                           class="form-control form-control-sm text-center font-monospace fw-bold ma-pl-input"
+                                           step="0.5"
+                                           min="0"
+                                           max="{{ $maxAllowedPl }}"
+                                           value="{{ fmod($currentApprovedPl, 1) == 0 ? (int)$currentApprovedPl : $currentApprovedPl }}"
+                                           style="max-width:96px;margin:0 auto;">
+                                    <div class="text-muted" style="font-size:0.68rem;">Max: {{ fmod($maxAllowedPl, 1) == 0 ? (int)$maxAllowedPl : $maxAllowedPl }}</div>
+                                </form>
+                            @else
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 rounded-pill font-monospace fw-bold">
+                                    {{ fmod($currentApprovedPl, 1) == 0 ? (int)$currentApprovedPl : $currentApprovedPl }}
+                                </span>
+                            @endif
+                        </td>
+                        <td class="text-center">
+                            <span class="badge {{ $currentLop > 0 ? 'bg-danger text-white' : 'bg-success-subtle text-success border border-success-subtle' }} px-2 py-1 rounded-pill font-monospace fw-bold ma-lop-preview">
+                                {{ fmod($currentLop, 1) == 0 ? (int)$currentLop : $currentLop }}
                             </span>
+                        </td>
+                        <td class="text-center">
+                            @if($isFinal)
+                                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill">
+                                    <i class="bi bi-lock-fill me-1"></i>Approved
+                                </span>
+                                @if($row->superAdminApprover)
+                                    <div class="text-muted mt-1" style="font-size:0.68rem;">{{ $row->superAdminApprover->name }}</div>
+                                @endif
+                            @elseif($isBranchOk)
+                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 rounded-pill">
+                                    <i class="bi bi-hourglass-split me-1"></i>Branch Approved
+                                </span>
+                                @if($row->branchApprover)
+                                    <div class="text-muted mt-1" style="font-size:0.68rem;">{{ $row->branchApprover->name }}</div>
+                                @endif
+                            @else
+                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 rounded-pill">
+                                    <i class="bi bi-clock me-1"></i>Pending
+                                </span>
+                            @endif
+                        </td>
+                        <td class="text-end pe-3">
+                            @if($isFinal)
+                                @if($isSuperAdmin)
+                                    <form method="POST" action="{{ route('hrm.monthly_attendance.reopen', $row) }}" class="d-inline" onsubmit="return confirm('Reopen {{ $row->user_name }} ({{ $monthCarbon->format('M Y') }})? Deducted paid leave days will be refunded.');">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-outline-warning rounded-pill px-3">
+                                            <i class="bi bi-arrow-counterclockwise me-1"></i>Reopen
+                                        </button>
+                                    </form>
+                                @else
+                                    <span class="text-success small fw-semibold"><i class="bi bi-check2-all me-1"></i>Locked</span>
+                                @endif
+                            @elseif(! $canApproveMonth)
+                                <span class="badge bg-light text-muted border rounded-pill px-2 py-1"><i class="bi bi-lock me-1"></i>Locked</span>
+                            @elseif($isSuperAdmin)
+                                <button type="submit" form="{{ $formId }}" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold shadow-xs">
+                                    <i class="bi bi-shield-check me-1"></i>Final Approve
+                                </button>
+                            @elseif(! $isBranchOk)
+                                <button type="submit" form="{{ $formId }}" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold shadow-xs">
+                                    <i class="bi bi-check2-circle me-1"></i>Branch Approve
+                                </button>
+                            @else
+                                <span class="text-info small fw-semibold">Awaiting Super Admin</span>
+                            @endif
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" class="text-center py-5 text-muted">
+                        <td colspan="10" class="text-center py-5 text-muted">
                             <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary"></i>
                             No monthly attendance records found for <strong>{{ $monthCarbon->format('F Y') }}</strong>.
                         </td>
@@ -409,6 +540,35 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    // Live corporate preview for Approved Paid Leave -> LOP & Remaining Balance
+    document.querySelectorAll('.ma-pl-input').forEach(input => {
+        input.addEventListener('input', function () {
+            const tr = this.closest('tr');
+            if (!tr) return;
+            const absent = parseFloat(tr.dataset.absent || '0');
+            const balance = parseFloat(tr.dataset.balance || '0');
+            const max = Math.min(absent, balance);
+            let val = parseFloat(this.value || '0');
+            if (isNaN(val) || val < 0) val = 0;
+            if (val > max) {
+                val = max;
+                this.value = Number.isInteger(val) ? val : val.toFixed(1);
+            }
+            const lop = Math.max(0, absent - val);
+            const rem = Math.max(0, balance - val);
+            const lopBadge = tr.querySelector('.ma-lop-preview');
+            const remEl = tr.querySelector('.ma-remaining-preview');
+            if (lopBadge) {
+                lopBadge.textContent = Number.isInteger(lop) ? lop : lop.toFixed(1);
+                lopBadge.className = 'badge px-2 py-1 rounded-pill font-monospace fw-bold ma-lop-preview ' +
+                    (lop > 0 ? 'bg-danger text-white' : 'bg-success-subtle text-success border border-success-subtle');
+            }
+            if (remEl) {
+                remEl.textContent = 'After: ' + (Number.isInteger(rem) ? rem : rem.toFixed(1));
+            }
+        });
+    });
+
     const modalEl = document.getElementById('dailyHoursModal');
     if (!modalEl) return;
     const modal = new bootstrap.Modal(modalEl);

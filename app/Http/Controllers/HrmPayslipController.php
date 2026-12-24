@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Employee;
+use App\Models\EmployeeMonthlyAttendance;
 use App\Models\Holiday;
 use App\Models\Payslip;
 use Carbon\Carbon;
@@ -57,7 +58,7 @@ class HrmPayslipController extends Controller
             $selectedMonth = $monthCarbon->format('Y-m');
         }
 
-        // 4. Retrieve or calculate payslip for the selected employee & month
+        // 4. Retrieve or calculate payslip for the selected employee & month (Admins & Super Admin always have access)
         $payslip = null;
         $isExisting = false;
 
@@ -270,11 +271,20 @@ class HrmPayslipController extends Controller
         $monthEnded = now('Asia/Kolkata')->greaterThanOrEqualTo($endOfMonth->copy()->endOfDay());
         $eligibleDays = max(0, $totalDaysInMonth - $preJoiningDays);
 
-        // Total Days Present = Actual punches (worked days + approved leave) + Sundays (paid holidays)
-        $totalDaysPresent = max(0, (float) ($workedDays + $paidSundays));
+        // Prefer FINAL APPROVED monthly attendance (with approved Paid Leave & locked LOP)
+        $approvedMonthly = EmployeeMonthlyAttendance::where('employee_id', $employee->id)
+            ->where('month', $salaryMonth)
+            ->where('approval_status', EmployeeMonthlyAttendance::STATUS_APPROVED)
+            ->first();
 
-        // LOP Days = Calendar Days in Month - Total Days Present
-        $totalLopDays = max(0, (float) ($totalDaysInMonth - $totalDaysPresent));
+        if ($approvedMonthly) {
+            $totalLopDays = (float) $approvedMonthly->lop_days;
+            $totalDaysPresent = (float) $approvedMonthly->paid_days;
+        } else {
+            // Provisional calculation before month-end approval
+            $totalDaysPresent = max(0, (float) ($workedDays + $paidSundays));
+            $totalLopDays = max(0, (float) ($totalDaysInMonth - $totalDaysPresent));
+        }
 
         $monthlyGrossSalary = (float) ($employee->salary > 0 ? $employee->salary : 20000.00);
         $basic = round(((float) ($employee->basic_salary ?: $monthlyGrossSalary)), 2);
@@ -309,9 +319,13 @@ class HrmPayslipController extends Controller
         $totalDeductions = round($pf + $esi + $pt + $lopDeduction, 2);
         $netSalary = max(0, round($gross - $totalDeductions, 2));
 
-        $remarks = $preJoiningDays > 0
-            ? 'Joining Month: Started from ' . $joiningDate->format('d M Y') . " ({$totalDaysPresent} days present in tenure)"
-            : "Full Month Statement ({$totalDaysInMonth} calendar days, {$totalDaysPresent} days present)";
+        if ($approvedMonthly) {
+            $remarks = "Approved Monthly Attendance: {$approvedMonthly->approved_paid_leave_days} Paid Leave day(s), {$totalLopDays} LOP day(s).";
+        } else {
+            $remarks = $preJoiningDays > 0
+                ? 'Joining Month (Pending Approval): Started from ' . $joiningDate->format('d M Y') . " ({$totalDaysPresent} days present)"
+                : "Pending Monthly Attendance Approval ({$totalDaysInMonth} calendar days, {$totalDaysPresent} days present)";
+        }
 
         $p = new Payslip();
         $p->employee_id = $employee->id;

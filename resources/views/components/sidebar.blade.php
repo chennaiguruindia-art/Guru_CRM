@@ -39,7 +39,7 @@
         $sections = [
             [
                 'label' => 'HRM SUITE',
-                'groups' => [
+                'groups' => array_values(array_filter([
                     ['label' => null, 'icon' => null, 'active' => ['hrm.dashboard'], 'items' => [
                         ['HRM Overview', 'bi-speedometer2', 'hrm.dashboard', ['hrm.dashboard'], null],
                     ]],
@@ -60,7 +60,7 @@
                         ['Holiday Management', 'bi-calendar-event', 'hrm.holidays.index', ['hrm.holidays*'], null],
                         ['Leave Management', 'bi-calendar2-minus', 'hrm.leaves.index', ['hrm.leaves*'], null],
                     ]] : null,
-                ],
+                ])),
             ],
             [
                 'label' => 'NAVIGATION',

@@ -134,6 +134,8 @@ class EmployeeController extends Controller
             'custom_pf_deduction' => ['nullable', 'numeric', 'min:0'],
             'custom_esi_deduction' => ['nullable', 'numeric', 'min:0'],
             'custom_pt_deduction' => ['nullable', 'numeric', 'min:0'],
+            'paid_leave_total' => ['nullable', 'numeric', 'min:0', 'max:365'],
+            'paid_leave_balance' => ['nullable', 'numeric', 'min:0', 'max:365'],
 
             // Login provisioning
             'create_login' => ['sometimes', 'boolean'],
@@ -147,6 +149,13 @@ class EmployeeController extends Controller
 
         if (empty($validated['basic_salary']) && ! empty($validated['salary'])) {
             $validated['basic_salary'] = $validated['salary'];
+        }
+
+        if (! isset($validated['paid_leave_total']) || $validated['paid_leave_total'] === null) {
+            $validated['paid_leave_total'] = 18.0;
+        }
+        if (! isset($validated['paid_leave_balance']) || $validated['paid_leave_balance'] === null) {
+            $validated['paid_leave_balance'] = $validated['paid_leave_total'];
         }
 
         // Enforce branch assignment for branch admins: cannot create employees for other branches
@@ -326,6 +335,8 @@ class EmployeeController extends Controller
             'custom_pf_deduction' => ['nullable', 'numeric', 'min:0'],
             'custom_esi_deduction' => ['nullable', 'numeric', 'min:0'],
             'custom_pt_deduction' => ['nullable', 'numeric', 'min:0'],
+            'paid_leave_total' => ['nullable', 'numeric', 'min:0', 'max:365'],
+            'paid_leave_balance' => ['nullable', 'numeric', 'min:0', 'max:365'],
             'status' => ['required', 'in:active,inactive'],
         ]);
 
@@ -468,6 +479,27 @@ class EmployeeController extends Controller
 
         return redirect()->route('employees.old')
             ->with('success', "Employee {$emp->name} ({$emp->employee_code}) re-enabled! New start date set to " . now('Asia/Kolkata')->format('d M Y') . '.');
+    }
+
+    /**
+     * Reset an employee's portal password so they must create a new one on next login.
+     * Branch Admins can only reset employees within their own branch.
+     */
+    public function resetPortalPassword(Request $request, Employee $employee): RedirectResponse
+    {
+        $user = $request->user();
+        if ($user && ! $user->canSeeAllBranches() && $employee->branch_id !== $user->branchId()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $employee->resetPortalPassword();
+        AuditLogger::log('reset_portal_password', 'employees', $employee->id, null, [
+            'by_user_id' => $user?->id,
+            'employee_name' => $employee->name,
+            'branch_id' => $employee->branch_id,
+        ]);
+
+        return back()->with('success', "Portal password cleared for {$employee->name}. They can create a new password on their next login.");
     }
 
     /**

@@ -213,6 +213,22 @@
                     @error('salary') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                 </div>
 
+                {{-- Individual Paid Leave Quota --}}
+                <div class="col-12 col-md-3">
+                    <label class="form-label small fw-semibold text-secondary">Total Paid Leave Quota (Days)</label>
+                    <input type="number" step="0.5" min="0" max="365" name="paid_leave_total"
+                           class="form-control @error('paid_leave_total') is-invalid @enderror"
+                           value="{{ old('paid_leave_total', 18) }}">
+                    @error('paid_leave_total') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label small fw-semibold text-secondary">Current Paid Leave Balance</label>
+                    <input type="number" step="0.5" min="0" max="365" name="paid_leave_balance"
+                           class="form-control @error('paid_leave_balance') is-invalid @enderror"
+                           value="{{ old('paid_leave_balance', 18) }}">
+                    @error('paid_leave_balance') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                </div>
+
                 {{-- Custom Salary Split Section (Form XXVIII Format: Basic, DA, Bonus, Leave Encashment, Other Allowance) --}}
                 <div class="col-12">
                     <div class="p-3 bg-light rounded-3 border">

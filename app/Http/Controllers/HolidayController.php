@@ -73,6 +73,7 @@ class HolidayController extends Controller
 
         // Auto-mark attendance as Holiday (Paid Leave) for active employees on this date
         $holiday->syncAttendance();
+        $holiday->notifyEmployees('announced');
 
         AuditLogger::log('create', 'holidays', $holiday->id, null, [
             'title' => $holiday->title,

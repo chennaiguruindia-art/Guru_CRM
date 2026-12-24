@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Auth;
 
-use App\Models\Employee;
 use App\Models\User;
 use App\Support\Phone;
 use Illuminate\Auth\Events\Lockout;
@@ -55,19 +54,11 @@ class LoginRequest extends FormRequest
             ? User::query()->where('phone', $identifier)->first()
             : null;
 
-        // 2. Try matching by username (which stores Employee ID e.g. EMP-0001) or email
+        // 2. Try matching by username (admin username) or email
         if (! $user && $raw !== '') {
             $user = User::query()->where('username', $raw)
                 ->orWhere('email', $raw)
                 ->first();
-        }
-
-        // 3. Fallback: match by employee_code directly from Employee record
-        if (! $user && $raw !== '') {
-            $emp = Employee::query()->where('employee_code', $raw)->first();
-            if ($emp && $emp->user_id) {
-                $user = User::query()->find($emp->user_id);
-            }
         }
 
         if ($user && $user->status !== 'active') {

@@ -91,6 +91,7 @@ class HolidayController extends BaseApiController
         );
 
         $holiday->syncAttendance();
+        $holiday->notifyEmployees('announced');
 
         AuditLogger::log('create', 'holidays', $holiday->id, null, [
             'title' => $holiday->title,

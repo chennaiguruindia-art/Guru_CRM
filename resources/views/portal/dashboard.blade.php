@@ -124,9 +124,15 @@
                 </div>
                 <div class="d-flex justify-content-between align-items-center pt-2 border-top mt-2 small">
                     <span class="text-muted">Gross: ₹{{ number_format($employee?->salary ?? 0, 0) }}</span>
-                    <a href="{{ route('portal.payslips') }}" class="text-success fw-semibold text-decoration-none">
-                        Get Payslip &rarr;
-                    </a>
+                    @if($currentPayslip)
+                        <a href="{{ route('portal.payslips') }}" class="text-success fw-semibold text-decoration-none">
+                            Get Payslip &rarr;
+                        </a>
+                    @else
+                        <button type="button" class="btn btn-link btn-sm p-0 text-warning-emphasis fw-semibold text-decoration-none" data-bs-toggle="modal" data-bs-target="#dashboardPayslipLockedModal">
+                            <i class="bi bi-lock-fill me-1"></i>Get Payslip
+                        </button>
+                    @endif
                 </div>
             </div>
         </div>
@@ -497,15 +503,43 @@
                         </a>
                     </div>
                 @else
-                    <div class="text-center py-4 text-muted">
-                        <i class="bi bi-file-earmark-text fs-1 d-block mb-2 text-secondary"></i>
-                        No payslip available yet for this month.
+                    <div class="text-center py-4 text-muted small">
+                        <i class="bi bi-lock-fill fs-1 d-block mb-2 text-warning"></i>
+                        <div class="fw-semibold text-dark mb-1">Currently don't have access</div>
+                        Payslip will open after Monthly Attendance is approved by Branch Admin &amp; Super Admin.
                     </div>
                 @endif
             </div>
         </div>
     </div>
 </div>
+
+@if(! $currentPayslip)
+<div class="modal fade" id="dashboardPayslipLockedModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-0 bg-warning-subtle py-3">
+                <h6 class="modal-title fw-bold text-warning-emphasis mb-0">
+                    <i class="bi bi-shield-lock-fill me-2"></i>Access Restricted
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4 text-center">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-warning-subtle text-warning-emphasis mb-3" style="width:56px;height:56px;">
+                    <i class="bi bi-lock-fill fs-3"></i>
+                </div>
+                <h5 class="fw-bold text-dark mb-2">Currently don't have access</h5>
+                <p class="text-muted small mb-0">
+                    Your payslip for <strong>{{ now('Asia/Kolkata')->format('F Y') }}</strong> will open only after Monthly Attendance is approved by Branch Admin &amp; Super Admin.
+                </p>
+            </div>
+            <div class="modal-footer border-0 bg-light justify-content-center py-3">
+                <button type="button" class="btn btn-success btn-sm rounded-pill px-4" data-bs-dismiss="modal">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
 
 <!-- Quick Selfie Capture Modal for Dashboard Punch -->
 <div class="modal fade" id="quickSelfieModal" tabindex="-1" aria-hidden="true">

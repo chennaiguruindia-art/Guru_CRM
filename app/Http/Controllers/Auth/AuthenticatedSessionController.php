@@ -4,11 +4,15 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Models\Branch;
+use App\Models\Employee;
 use App\Models\User;
 use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
 
 class AuthenticatedSessionController extends Controller
@@ -19,7 +23,7 @@ class AuthenticatedSessionController extends Controller
      * $needsBootstrap tells the view to offer signup — which only exists to
      * create the very first account, and disappears as soon as one does.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
         $needsBootstrap = false;
         try {
@@ -32,8 +36,33 @@ class AuthenticatedSessionController extends Controller
             }
         }
 
+        $employeeStep = session('employee_login_step', 'name');
+        $pendingEmployee = null;
+        $duplicateBranches = collect();
+
+        if ($pendingId = session('pending_employee_id')) {
+            $pendingEmployee = Employee::with('branch')->find($pendingId);
+            if (! $pendingEmployee || $pendingEmployee->status !== 'active') {
+                session()->forget(['employee_login_step', 'pending_employee_id', 'pending_employee_name', 'duplicate_branch_ids']);
+                $employeeStep = 'name';
+                $pendingEmployee = null;
+            }
+        }
+
+        if ($employeeStep === 'branch') {
+            $branchIds = session('duplicate_branch_ids', []);
+            $duplicateBranches = Branch::whereIn('id', $branchIds)->orderBy('name')->get();
+            if ($duplicateBranches->isEmpty()) {
+                $duplicateBranches = Branch::where('status', 'active')->orderBy('name')->get();
+            }
+        }
+
         return view('auth.login', [
             'needsBootstrap' => $needsBootstrap,
+            'employeeStep' => $employeeStep,
+            'pendingEmployee' => $pendingEmployee,
+            'pendingEmployeeName' => session('pending_employee_name'),
+            'duplicateBranches' => $duplicateBranches,
         ]);
     }
 
@@ -61,71 +90,188 @@ class AuthenticatedSessionController extends Controller
     }
 
     /**
-     * Handle fast employee-only login using Employee ID
+     * Handle Employee Portal login using Employee Name + Password (or first-time password setup).
+     * Employee ID login has been removed.
      */
     public function employeeLogin(Request $request): RedirectResponse
     {
+        $step = $request->input('step', session('employee_login_step', 'name'));
+
+        // Save optional GPS coordinates across steps
+        if ($request->filled('latitude') && $request->filled('longitude')) {
+            session([
+                'login_latitude' => $request->input('latitude'),
+                'login_longitude' => $request->input('longitude'),
+                'login_address' => $request->input('address'),
+            ]);
+        }
+
+        // STEP 2: Password verification for returning employee
+        if ($step === 'password') {
+            $request->validate([
+                'password' => ['required', 'string'],
+            ]);
+
+            $employeeId = session('pending_employee_id');
+            $employee = $employeeId ? Employee::with('user')->find($employeeId) : null;
+
+            if (! $employee || $employee->status !== 'active') {
+                session()->forget(['employee_login_step', 'pending_employee_id', 'pending_employee_name', 'duplicate_branch_ids']);
+                return redirect()->route('login')->withErrors([
+                    'employee_name' => 'Please enter your Employee Name again.',
+                ]);
+            }
+
+            if (! $employee->hasPortalPassword()) {
+                session(['employee_login_step' => 'setup']);
+                return redirect()->route('login');
+            }
+
+            $throttleKey = 'employee-login-pw|' . $employee->id . '|' . $request->ip();
+            if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
+                $seconds = RateLimiter::availableIn($throttleKey);
+                return back()->withErrors([
+                    'employee_password' => "Too many attempts. Please wait {$seconds} seconds before trying again.",
+                ]);
+            }
+
+            $user = $employee->ensurePortalUser();
+            if (! Hash::check($request->input('password'), $user->password)) {
+                RateLimiter::hit($throttleKey, 60);
+                return back()->withErrors([
+                    'employee_password' => 'Incorrect password. Please try again or ask your branch admin to reset it.',
+                ]);
+            }
+
+            RateLimiter::clear($throttleKey);
+            return $this->completeEmployeeWebLogin($request, $employee, $user);
+        }
+
+        // STEP 1: Match by Employee Name (and optional Branch dropdown if duplicate names exist)
         $request->validate([
-            'employee_code' => ['required', 'string', 'max:50'],
+            'employee_name' => ['required', 'string', 'max:255'],
+            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
         ]);
 
-        $rawCode = trim($request->input('employee_code'));
-        $throttleKey = 'employee-login|' . strtolower($rawCode) . '|' . $request->ip();
+        $rawName = trim((string) $request->input('employee_name'));
+        $normalizedName = mb_strtolower(preg_replace('/\s+/', ' ', $rawName));
+        $throttleKey = 'employee-login|' . $normalizedName . '|' . $request->ip();
 
-        // 1. Rate Limiting Protection (Max 15 attempts per minute)
-        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($throttleKey, 15)) {
-            $seconds = \Illuminate\Support\Facades\RateLimiter::availableIn($throttleKey);
+        if (RateLimiter::tooManyAttempts($throttleKey, 15)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
             return back()->withErrors([
-                'employee_code' => "Too many login attempts. Please wait {$seconds} seconds before trying again."
+                'employee_name' => "Too many login attempts. Please wait {$seconds} seconds before trying again.",
             ])->withInput();
         }
 
-        // 2. High-Speed Indexed Match (Uses B-Tree index on employee_code)
-        $paddedCode = 'EMP-' . str_pad($rawCode, 4, '0', STR_PAD_LEFT);
-        $employee = \App\Models\Employee::where('employee_code', $rawCode)
-            ->orWhere('employee_code', $paddedCode)
-            ->first();
+        $query = Employee::with('branch')
+            ->whereRaw('LOWER(TRIM(name)) = ?', [$normalizedName]);
 
-        if (! $employee) {
-            \Illuminate\Support\Facades\RateLimiter::hit($throttleKey, 60);
-            return back()->withErrors(['employee_code' => 'Invalid Employee ID: "' . $rawCode . '". Please check with your branch admin.'])->withInput();
+        if ($request->filled('branch_id')) {
+            $query->where('branch_id', $request->input('branch_id'));
         }
 
-        \Illuminate\Support\Facades\RateLimiter::clear($throttleKey);
+        $matches = $query->get();
 
-        if ($employee->status !== 'active') {
-            return back()->withErrors(['employee_code' => 'This employee account is currently inactive.'])->withInput();
+        if ($matches->isEmpty()) {
+            RateLimiter::hit($throttleKey, 60);
+            return back()->withErrors([
+                'employee_name' => 'No employee found with name "' . $rawName . '". Please check your name with your branch admin.',
+            ])->withInput();
         }
 
-        // Provision User account if not already linked
-        if (! $employee->user_id) {
-            $sanitizedCode = strtolower(preg_replace('/[^a-zA-Z0-9_\.]/', '-', $employee->employee_code));
-            $email = $employee->email ?: ($sanitizedCode . '@horti.local');
-            $user = \App\Models\User::firstOrCreate(
-                ['email' => $email],
-                [
-                    'name' => $employee->name,
-                    'username' => $employee->employee_code,
-                    'phone' => \App\Support\Phone::normalize($employee->phone) ?: '0000000000',
-                    'password' => \Illuminate\Support\Str::random(12),
-                    'status' => 'active',
-                ]
-            );
-            $user->assignRole('employee');
-            $employee->update(['user_id' => $user->id]);
-        } else {
-            $user = \App\Models\User::find($employee->user_id);
-            if (! $user) {
-                return back()->withErrors(['employee_code' => 'Linked user profile not found.'])->withInput();
-            }
+        // Filter active matches
+        $activeMatches = $matches->where('status', 'active')->values();
+        if ($activeMatches->isEmpty()) {
+            return back()->withErrors([
+                'employee_name' => 'This employee account is currently inactive.',
+            ])->withInput();
         }
+
+        // Duplicate name across branches -> show Branch dropdown
+        if ($activeMatches->count() > 1) {
+            session([
+                'employee_login_step' => 'branch',
+                'pending_employee_name' => $rawName,
+                'duplicate_branch_ids' => $activeMatches->pluck('branch_id')->filter()->unique()->values()->all(),
+            ]);
+            return redirect()->route('login')->withErrors([
+                'branch_id' => 'Multiple employees share this name. Please select your branch.',
+            ])->withInput();
+        }
+
+        RateLimiter::clear($throttleKey);
+        /** @var Employee $employee */
+        $employee = $activeMatches->first();
+
+        session([
+            'pending_employee_id' => $employee->id,
+            'pending_employee_name' => $employee->name,
+            'employee_login_step' => $employee->hasPortalPassword() ? 'password' : 'setup',
+        ]);
+        session()->forget('duplicate_branch_ids');
+
+        return redirect()->route('login');
+    }
+
+    /**
+     * Handle first-time password creation for an employee.
+     */
+    public function setEmployeeFirstPassword(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'password' => ['required', 'string', 'min:4', 'max:100', 'confirmed'],
+        ]);
+
+        $employeeId = session('pending_employee_id');
+        $employee = $employeeId ? Employee::find($employeeId) : null;
+
+        if (! $employee || $employee->status !== 'active') {
+            session()->forget(['employee_login_step', 'pending_employee_id', 'pending_employee_name', 'duplicate_branch_ids']);
+            return redirect()->route('login')->withErrors([
+                'employee_name' => 'Session expired. Please enter your Employee Name again.',
+            ]);
+        }
+
+        // Security check: do not allow overwriting an already-set password via this endpoint
+        if ($employee->hasPortalPassword()) {
+            session(['employee_login_step' => 'password']);
+            return redirect()->route('login')->withErrors([
+                'employee_password' => 'Password is already set. Please sign in with your password.',
+            ]);
+        }
+
+        $user = $employee->setPortalPassword($request->input('password'));
+
+        AuditLogger::log('employee_first_password_set', 'employee_portal', $user->id, null, [
+            'ip' => $request->ip(),
+            'employee_id' => $employee->id,
+            'name' => $employee->name,
+            'branch_id' => $employee->branch_id,
+        ]);
+
+        return $this->completeEmployeeWebLogin($request, $employee, $user);
+    }
+
+    /**
+     * Clear the current employee login step and return to Name entry.
+     */
+    public function resetEmployeeLoginStep(): RedirectResponse
+    {
+        session()->forget(['employee_login_step', 'pending_employee_id', 'pending_employee_name', 'duplicate_branch_ids']);
+        return redirect()->route('login');
+    }
+
+    private function completeEmployeeWebLogin(Request $request, Employee $employee, User $user): RedirectResponse
+    {
+        $latitude = $request->input('latitude') ?: session('login_latitude');
+        $longitude = $request->input('longitude') ?: session('login_longitude');
+        $address = $request->input('address') ?: session('login_address');
+
+        session()->forget(['employee_login_step', 'pending_employee_id', 'pending_employee_name', 'duplicate_branch_ids']);
 
         Auth::login($user, true);
         $request->session()->regenerate();
-
-        $latitude = $request->input('latitude');
-        $longitude = $request->input('longitude');
-        $address = $request->input('address');
 
         if ($latitude && $longitude) {
             session([
@@ -137,7 +283,7 @@ class AuthenticatedSessionController extends Controller
 
         AuditLogger::log('login', 'employee_portal', $user->id, null, [
             'ip' => $request->ip(),
-            'employee_code' => $employee->employee_code,
+            'employee_id' => $employee->id,
             'name' => $employee->name,
             'latitude' => $latitude,
             'longitude' => $longitude,

@@ -40,51 +40,213 @@
 <div class="tab-content" id="loginTabsContent">
 
     <!-- ========================================== -->
-    <!-- 1. EMPLOYEE HRM LOGIN (BY EMPLOYEE ID)     -->
+    <!-- 1. EMPLOYEE HRM LOGIN (BY NAME + PASSWORD) -->
     <!-- ========================================== -->
+    @php
+        $empStep = $employeeStep ?? 'name';
+        $empNameDisplay = $pendingEmployee?->name ?? ($pendingEmployeeName ?? old('employee_name'));
+    @endphp
     <div class="tab-pane fade {{ !$isAdminActive ? 'show active' : '' }}" id="employee-login-pane" role="tabpanel" aria-labelledby="employee-tab">
         <div class="text-center mb-3">
             <h5 class="fw-bold text-dark mb-1">Employee Attendance Login</h5>
-            <p class="text-muted small mb-1">Enter your Employee ID to punch Check-In / Check-Out.</p>
+            <p class="text-muted small mb-1">
+                @if($empStep === 'setup')
+                    First-time login! Create your password to continue.
+                @elseif($empStep === 'password')
+                    Welcome back! Enter your password to punch in/out.
+                @elseif($empStep === 'branch')
+                    Multiple employees share this name. Select your branch.
+                @else
+                    Enter your Employee Name to punch Check-In / Check-Out.
+                @endif
+            </p>
             <div id="loginGpsBadge" class="badge bg-light text-secondary border px-2 py-1 small d-inline-flex align-items-center justify-content-center gap-1 text-wrap mw-100" style="white-space: normal; line-height: 1.35;">
                 <span class="spinner-border spinner-border-sm text-success flex-shrink-0" role="status" style="width: 0.8rem; height: 0.8rem;"></span>
                 <span id="loginGpsText" class="text-break">Detecting location...</span>
             </div>
         </div>
 
-        <form method="POST" action="{{ route('employee.login') }}">
-            @csrf
-            <input type="hidden" name="latitude" id="login_lat">
-            <input type="hidden" name="longitude" id="login_lng">
-            <input type="hidden" name="address" id="login_addr">
+        @if($empStep === 'setup' && !empty($pendingEmployee))
+            <form method="POST" action="{{ route('employee.login.set_password') }}">
+                @csrf
+                <input type="hidden" name="latitude" id="login_lat">
+                <input type="hidden" name="longitude" id="login_lng">
+                <input type="hidden" name="address" id="login_addr">
 
-            <div class="mb-3">
-                <label for="employee_code" class="form-label small fw-semibold text-secondary">Employee ID Number <span class="text-danger">*</span></label>
-                <div class="input-group input-group-lg">
-                    <span class="input-group-text bg-light text-success border-end-0"><i class="bi bi-person-badge-fill fs-5"></i></span>
-                    <input id="employee_code" type="text" 
-                           class="form-control border-start-0 font-monospace fw-semibold @error('employee_code') is-invalid @enderror" 
-                           name="employee_code" value="{{ old('employee_code') }}" 
-                           placeholder="e.g. EMP-0001" required autofocus autocomplete="off">
+                <div class="p-3 bg-success-subtle border border-success-subtle rounded-3 mb-3 small d-flex align-items-center justify-content-between gap-2">
+                    <div>
+                        <div class="fw-bold text-success"><i class="bi bi-person-check-fill me-1"></i>{{ $pendingEmployee->name }}</div>
+                        @if($pendingEmployee->branch)
+                            <div class="text-muted" style="font-size: 0.78rem;"><i class="bi bi-building me-1"></i>{{ $pendingEmployee->branch->display_name }}</div>
+                        @endif
+                    </div>
+                    <button type="submit" form="reset-emp-login-form" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" style="font-size: 0.75rem;">Change</button>
                 </div>
-                <div class="form-text small">Enter your Employee ID (e.g. <code>EMP-0001</code>). No password needed.</div>
-                @error('employee_code')
-                    <div class="text-danger small mt-1"><i class="bi bi-exclamation-circle me-1"></i>{{ $message }}</div>
-                @enderror
-            </div>
 
-            <div class="d-grid mb-3 pt-2">
-                <button type="submit" class="btn btn-success py-2 py-sm-3 fw-bold rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2" style="font-size: clamp(0.85rem, 3.6vw, 1rem);">
-                    <i class="bi bi-box-arrow-in-right fs-5 flex-shrink-0"></i>
-                    <span>Continue to Attendance Punch</span>
-                    <i class="bi bi-arrow-right ms-auto flex-shrink-0"></i>
-                </button>
-            </div>
+                <div class="mb-3">
+                    <label for="emp_new_password" class="form-label small fw-semibold text-secondary">Create First-Time Password <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light text-success border-end-0"><i class="bi bi-key-fill"></i></span>
+                        <input id="emp_new_password" type="password"
+                               class="form-control border-start-0 @error('password') is-invalid @enderror"
+                               name="password" placeholder="Minimum 4 characters" required autofocus autocomplete="new-password">
+                    </div>
+                    @error('password')
+                        <div class="text-danger small mt-1"><i class="bi bi-exclamation-circle me-1"></i>{{ $message }}</div>
+                    @enderror
+                </div>
 
-            <div class="text-center">
-                <span class="text-muted small">Need an Employee ID? Contact your Branch Admin.</span>
-            </div>
-        </form>
+                <div class="mb-3">
+                    <label for="emp_new_password_confirmation" class="form-label small fw-semibold text-secondary">Confirm Password <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light text-success border-end-0"><i class="bi bi-shield-check"></i></span>
+                        <input id="emp_new_password_confirmation" type="password"
+                               class="form-control border-start-0"
+                               name="password_confirmation" placeholder="Re-enter your password" required autocomplete="new-password">
+                    </div>
+                    <div class="form-text small">Your branch admin can view or reset this password if you forget it.</div>
+                </div>
+
+                <div class="d-grid mb-2 pt-1">
+                    <button type="submit" class="btn btn-success py-2 py-sm-3 fw-bold rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2">
+                        <i class="bi bi-check2-circle fs-5 flex-shrink-0"></i>
+                        <span>Set Password &amp; Continue</span>
+                        <i class="bi bi-arrow-right ms-auto flex-shrink-0"></i>
+                    </button>
+                </div>
+            </form>
+            <form id="reset-emp-login-form" method="POST" action="{{ route('employee.login.reset') }}" class="d-none">@csrf</form>
+
+        @elseif($empStep === 'password' && !empty($pendingEmployee))
+            <form method="POST" action="{{ route('employee.login') }}">
+                @csrf
+                <input type="hidden" name="step" value="password">
+                <input type="hidden" name="latitude" id="login_lat">
+                <input type="hidden" name="longitude" id="login_lng">
+                <input type="hidden" name="address" id="login_addr">
+
+                <div class="p-3 bg-light border rounded-3 mb-3 small d-flex align-items-center justify-content-between gap-2">
+                    <div>
+                        <div class="fw-bold text-dark"><i class="bi bi-person-fill text-success me-1"></i>{{ $pendingEmployee->name }}</div>
+                        @if($pendingEmployee->branch)
+                            <div class="text-muted" style="font-size: 0.78rem;"><i class="bi bi-building me-1"></i>{{ $pendingEmployee->branch->display_name }}</div>
+                        @endif
+                    </div>
+                    <button type="submit" form="reset-emp-login-form" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" style="font-size: 0.75rem;">Change</button>
+                </div>
+
+                <div class="mb-3">
+                    <label for="employee_password" class="form-label small fw-semibold text-secondary">Password <span class="text-danger">*</span></label>
+                    <div class="input-group input-group-lg">
+                        <span class="input-group-text bg-light text-success border-end-0"><i class="bi bi-lock-fill"></i></span>
+                        <input id="employee_password" type="password"
+                               class="form-control border-start-0 @error('employee_password') is-invalid @enderror"
+                               name="password" placeholder="Enter your password" required autofocus autocomplete="current-password">
+                    </div>
+                    @error('employee_password')
+                        <div class="text-danger small mt-1"><i class="bi bi-exclamation-circle me-1"></i>{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="d-grid mb-2 pt-1">
+                    <button type="submit" class="btn btn-success py-2 py-sm-3 fw-bold rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2">
+                        <i class="bi bi-box-arrow-in-right fs-5 flex-shrink-0"></i>
+                        <span>Continue to Attendance Punch</span>
+                        <i class="bi bi-arrow-right ms-auto flex-shrink-0"></i>
+                    </button>
+                </div>
+
+                <div class="text-center mt-2">
+                    <span class="text-muted small">Forgot password? Ask your Branch Admin to view or reset it.</span>
+                </div>
+            </form>
+            <form id="reset-emp-login-form" method="POST" action="{{ route('employee.login.reset') }}" class="d-none">@csrf</form>
+
+        @elseif($empStep === 'branch')
+            <form method="POST" action="{{ route('employee.login') }}">
+                @csrf
+                <input type="hidden" name="step" value="name">
+                <input type="hidden" name="latitude" id="login_lat">
+                <input type="hidden" name="longitude" id="login_lng">
+                <input type="hidden" name="address" id="login_addr">
+
+                <div class="mb-3">
+                    <label for="employee_name" class="form-label small fw-semibold text-secondary">Employee Name <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light text-success border-end-0"><i class="bi bi-person-fill"></i></span>
+                        <input id="employee_name" type="text"
+                               class="form-control border-start-0 fw-semibold @error('employee_name') is-invalid @enderror"
+                               name="employee_name" value="{{ $empNameDisplay }}" required autocomplete="name">
+                    </div>
+                    @error('employee_name')
+                        <div class="text-danger small mt-1"><i class="bi bi-exclamation-circle me-1"></i>{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="mb-3">
+                    <label for="employee_branch_id" class="form-label small fw-semibold text-secondary">Select Your Branch <span class="text-danger">*</span></label>
+                    <select id="employee_branch_id" name="branch_id"
+                            class="form-select @error('branch_id') is-invalid @enderror" required autofocus>
+                        <option value="">-- Choose your branch --</option>
+                        @foreach($duplicateBranches ?? [] as $branch)
+                            <option value="{{ $branch->id }}" {{ (string) old('branch_id') === (string) $branch->id ? 'selected' : '' }}>
+                                {{ $branch->display_name }} ({{ $branch->code }})
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('branch_id')
+                        <div class="text-danger small mt-1"><i class="bi bi-exclamation-circle me-1"></i>{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="d-grid mb-2 pt-1">
+                    <button type="submit" class="btn btn-success py-2 py-sm-3 fw-bold rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2">
+                        <span>Continue</span>
+                        <i class="bi bi-arrow-right ms-auto flex-shrink-0"></i>
+                    </button>
+                </div>
+                <div class="text-center">
+                    <button type="submit" form="reset-emp-login-form" class="btn btn-link btn-sm text-secondary text-decoration-none">Use a different name</button>
+                </div>
+            </form>
+            <form id="reset-emp-login-form" method="POST" action="{{ route('employee.login.reset') }}" class="d-none">@csrf</form>
+
+        @else
+            <form method="POST" action="{{ route('employee.login') }}">
+                @csrf
+                <input type="hidden" name="step" value="name">
+                <input type="hidden" name="latitude" id="login_lat">
+                <input type="hidden" name="longitude" id="login_lng">
+                <input type="hidden" name="address" id="login_addr">
+
+                <div class="mb-3">
+                    <label for="employee_name" class="form-label small fw-semibold text-secondary">Employee Name <span class="text-danger">*</span></label>
+                    <div class="input-group input-group-lg">
+                        <span class="input-group-text bg-light text-success border-end-0"><i class="bi bi-person-fill fs-5"></i></span>
+                        <input id="employee_name" type="text"
+                               class="form-control border-start-0 fw-semibold @error('employee_name') is-invalid @enderror"
+                               name="employee_name" value="{{ old('employee_name') }}"
+                               placeholder="Enter your full name" required autofocus autocomplete="name">
+                    </div>
+                    <div class="form-text small">Enter your name exactly as registered in your branch. First-time users will create a password.</div>
+                    @error('employee_name')
+                        <div class="text-danger small mt-1"><i class="bi bi-exclamation-circle me-1"></i>{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="d-grid mb-3 pt-2">
+                    <button type="submit" class="btn btn-success py-2 py-sm-3 fw-bold rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2" style="font-size: clamp(0.85rem, 3.6vw, 1rem);">
+                        <i class="bi bi-box-arrow-in-right fs-5 flex-shrink-0"></i>
+                        <span>Continue</span>
+                        <i class="bi bi-arrow-right ms-auto flex-shrink-0"></i>
+                    </button>
+                </div>
+
+                <div class="text-center">
+                    <span class="text-muted small">Name not found? Contact your Branch Admin.</span>
+                </div>
+            </form>
+        @endif
     </div>
 
     <!-- ========================================== -->

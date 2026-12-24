@@ -241,6 +241,10 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
         ->name('hrm.monthly_attendance')->middleware('permission:' . $pickPermission('attendance', 'view'));
     Route::post('/hrm/monthly-attendance/sync', [EmployeeMonthlyAttendanceController::class, 'sync'])
         ->name('hrm.monthly_attendance.sync')->middleware('permission:' . $pickPermission('attendance', 'create'));
+    Route::post('/hrm/monthly-attendance/{record}/approve', [EmployeeMonthlyAttendanceController::class, 'approveRow'])
+        ->name('hrm.monthly_attendance.approve')->middleware('role:super-admin,admin');
+    Route::post('/hrm/monthly-attendance/{record}/reopen', [EmployeeMonthlyAttendanceController::class, 'reopen'])
+        ->name('hrm.monthly_attendance.reopen')->middleware('role:super-admin');
     Route::get('/hrm/payslips', [HrmPayslipController::class, 'index'])
         ->name('hrm.payslips')->middleware('permission:' . $pickPermission('employees', 'view'));
     Route::post('/hrm/payslips', [HrmPayslipController::class, 'store'])
@@ -270,6 +274,8 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
         ->name('employees.disable')->middleware('role:super-admin');
     Route::post('/employees/{employee}/enable', [EmployeeController::class, 'enable'])
         ->name('employees.enable')->middleware('role:super-admin');
+    Route::post('/employees/{employee}/reset-password', [EmployeeController::class, 'resetPortalPassword'])
+        ->name('employees.reset-password')->middleware('role:super-admin,admin');
     Route::get('/employees/{employee}/documents/{type}', [EmployeeController::class, 'downloadDocument'])
         ->name('employees.documents.download')->middleware('permission:' . $pickPermission('employees', 'view'));
     $resourceWithPerms('tasks', TaskController::class, 'tasks');

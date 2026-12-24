@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\EmployeeMonthlyAttendance;
+use App\Models\Holiday;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -97,8 +98,16 @@ class EmployeeMonthlyAttendanceController extends Controller
             ->groupBy('employee_id');
 
         $details = [];
+        $holidaysByBranch = [];
+        $yearMonth = $monthCarbon->format('Y-m');
 
         foreach ($records as $row) {
+            $branchKey = (string) ($row->branch_id ?? 'global');
+            if (! array_key_exists($branchKey, $holidaysByBranch)) {
+                $holidaysByBranch[$branchKey] = Holiday::forMonth($yearMonth, $row->branch_id, true);
+            }
+            $paidHolidays = $holidaysByBranch[$branchKey];
+
             $empAttendances = ($allAttendances->get($row->employee_id) ?? collect())
                 ->keyBy(fn ($a) => Carbon::parse($a->date)->toDateString());
 
@@ -133,6 +142,22 @@ class EmployeeMonthlyAttendanceController extends Controller
                     continue;
                 }
 
+                if ($holiday = $paidHolidays->get($dateKey)) {
+                    $days[$day] = [
+                        'date' => $shortDate,
+                        'day_name' => $dayName,
+                        'is_sunday' => true,
+                        'check_in' => '—',
+                        'check_out' => '—',
+                        'worked_hours' => 0.0,
+                        'status' => 'Holiday (Paid)',
+                        'has_permission' => false,
+                        'is_auto_checkout' => false,
+                        'excel_cell' => 'Holiday: ' . $holiday->title . ' (Paid)',
+                    ];
+                    continue;
+                }
+
                 $att = $empAttendances->get($dateKey);
                 $dailyHours = 0.0;
 
@@ -159,6 +184,8 @@ class EmployeeMonthlyAttendanceController extends Controller
                         $leaveCount++;
                         $leaveDates[] = $shortDate;
                         $excelCell = 'Leave';
+                    } elseif ($att->status === 'Holiday') {
+                        $excelCell = 'Holiday (Paid)';
                     } elseif ($att->status === 'Absent') {
                         $absentDates[] = $shortDate;
                         $excelCell = $dailyHours > 0 ? "Absent ({$hrsFormatted}h)" : 'Absent';

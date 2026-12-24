@@ -75,6 +75,8 @@ class EmployeeMonthlyAttendance extends Model
                 ->get()
                 ->keyBy(fn ($a) => Carbon::parse($a->date)->toDateString());
 
+            $paidHolidayDates = Holiday::forMonth($salaryMonth, $employee->branch_id, true);
+
             $workedDays = 0.0;
             $paidSundays = 0;
             $permissions = 0;
@@ -83,8 +85,8 @@ class EmployeeMonthlyAttendance extends Model
                 $currentDayDate = $monthDate->copy()->day($day)->startOfDay();
                 $dateKey = $currentDayDate->toDateString();
 
-                if ($currentDayDate->isSunday()) {
-                    // All Sundays are automatic paid holidays (treated as Present)
+                if ($currentDayDate->isSunday() || $paidHolidayDates->has($dateKey)) {
+                    // All Sundays and configured paid holidays are automatic paid days (treated as Present)
                     $paidSundays++;
                     continue;
                 }
@@ -98,7 +100,7 @@ class EmployeeMonthlyAttendance extends Model
                         $workedDays += 1.0;
                     } elseif ($att->status === 'Half-Day') {
                         $workedDays += 0.5;
-                    } elseif ($att->status === 'Leave') {
+                    } elseif ($att->status === 'Leave' || $att->status === 'Holiday') {
                         $workedDays += 1.0;
                     }
                 }

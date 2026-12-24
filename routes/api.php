@@ -14,9 +14,11 @@ use App\Http\Controllers\Api\EmployeeController;
 use App\Http\Controllers\Api\EstimationController;
 use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\FcmController;
+use App\Http\Controllers\Api\HolidayController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\LeadController;
+use App\Http\Controllers\Api\LeaveController;
 use App\Http\Controllers\Api\LookupController;
 use App\Http\Controllers\Api\MaintenanceController;
 use App\Http\Controllers\Api\PaymentController;
@@ -123,6 +125,9 @@ Route::prefix('v1')->group(function () use ($pickPermission, $apiResourceWithPer
             Route::get('profile/documents/{type}', [\App\Http\Controllers\Api\PortalController::class, 'downloadProfileDocument'])->name('api.portal.profile.documents.download');
             Route::get('payslips', [\App\Http\Controllers\Api\PortalController::class, 'payslips'])->name('api.portal.payslips');
             Route::get('payslips/download', [\App\Http\Controllers\Api\PortalController::class, 'downloadPayslip'])->name('api.portal.payslips.download');
+            Route::get('holidays', [HolidayController::class, 'portalIndex'])->name('api.portal.holidays');
+            Route::get('leaves', [LeaveController::class, 'portalIndex'])->name('api.portal.leaves.index');
+            Route::post('leaves', [LeaveController::class, 'portalStore'])->name('api.portal.leaves.store');
         });
 
         // App Lookups (metadata, dropdown choices, status choices)
@@ -248,5 +253,18 @@ Route::prefix('v1')->group(function () use ($pickPermission, $apiResourceWithPer
         Route::get('audit-logs', [AuditLogController::class, 'index'])
             ->name('api.audit_logs.index')->middleware('permission:' . $pickPermission('audit_logs', 'view'));
         }); // end role:super-admin,admin
+
+        // ─── Super Admin Only: Holiday & Leave Management ───────────────
+        Route::middleware(['role:super-admin'])->prefix('hrm')->group(function () {
+            Route::get('holidays', [HolidayController::class, 'index'])->name('api.hrm.holidays.index');
+            Route::post('holidays', [HolidayController::class, 'store'])->name('api.hrm.holidays.store');
+            Route::delete('holidays/{holiday}', [HolidayController::class, 'destroy'])->name('api.hrm.holidays.destroy');
+
+            Route::get('leaves', [LeaveController::class, 'index'])->name('api.hrm.leaves.index');
+            Route::post('leaves', [LeaveController::class, 'store'])->name('api.hrm.leaves.store');
+            Route::post('leaves/{leave}/approve', [LeaveController::class, 'approve'])->name('api.hrm.leaves.approve');
+            Route::post('leaves/{leave}/reject', [LeaveController::class, 'reject'])->name('api.hrm.leaves.reject');
+            Route::delete('leaves/{leave}', [LeaveController::class, 'destroy'])->name('api.hrm.leaves.destroy');
+        });
     });
 });

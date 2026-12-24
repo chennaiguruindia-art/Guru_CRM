@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Employee;
+use App\Models\Holiday;
 use App\Services\AuditLogger;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -98,17 +99,23 @@ class AttendanceController extends Controller
             ->get()
             ->keyBy('employee_id');
 
+        $holiday = Holiday::forDateAndBranch($date, $selectedBranchId, false);
+        $isPaidHoliday = $holiday && $holiday->is_paid;
+
         $unmarkedCount = $employees->filter(fn ($emp) => ! $attendances->has($emp->id))->count();
 
         // Filter by attendance status if requested
         if (! empty($statusFilter)) {
-            $employees = $employees->filter(function ($emp) use ($attendances, $statusFilter, $isSunday) {
+            $employees = $employees->filter(function ($emp) use ($attendances, $statusFilter, $isSunday, $isPaidHoliday) {
                 $att = $attendances->get($emp->id);
                 if (strcasecmp($statusFilter, 'Week Off') === 0) {
                     return ($isSunday && $att === null) || ($att && strcasecmp($att->status, 'Week Off') === 0);
                 }
+                if (strcasecmp($statusFilter, 'Holiday') === 0) {
+                    return ($isPaidHoliday && $att === null) || ($att && strcasecmp($att->status, 'Holiday') === 0);
+                }
                 if (strcasecmp($statusFilter, 'Absent') === 0) {
-                    return (! $isSunday && $att === null) || ($att && strcasecmp($att->status, 'Absent') === 0);
+                    return (! $isSunday && ! $isPaidHoliday && $att === null) || ($att && strcasecmp($att->status, 'Absent') === 0);
                 }
                 if ($statusFilter === 'Not Marked') {
                     return $att === null;
@@ -118,9 +125,9 @@ class AttendanceController extends Controller
         }
 
         $presentCount = $attendances->where('status', 'Present')->count();
-        $absentCount = $attendances->where('status', 'Absent')->count() + ($isSunday ? 0 : $unmarkedCount);
+        $absentCount = $attendances->where('status', 'Absent')->count() + (($isSunday || $isPaidHoliday) ? 0 : $unmarkedCount);
         $weekOffCount = $attendances->where('status', 'Week Off')->count() + ($isSunday ? $unmarkedCount : 0);
-        $leaveCount = $attendances->where('status', 'Leave')->count();
+        $leaveCount = $attendances->where('status', 'Leave')->count() + $attendances->where('status', 'Holiday')->count() + ($isPaidHoliday && ! $isSunday ? $unmarkedCount : 0);
         $halfDayCount = $attendances->where('status', 'Half-Day')->count();
 
         // Export to CSV if requested
@@ -152,6 +159,8 @@ class AttendanceController extends Controller
             'leaveCount',
             'halfDayCount',
             'isSunday',
+            'holiday',
+            'isPaidHoliday',
             'branches',
             'selectedBranchId',
             'departments',

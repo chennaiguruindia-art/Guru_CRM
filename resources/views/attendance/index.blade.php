@@ -281,6 +281,18 @@
 
         </div>
 
+        @if($holiday ?? null)
+        <div class="alert alert-success border-0 rounded-3 d-flex align-items-center justify-content-between py-2 px-3 mb-3 shadow-sm">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-calendar2-heart-fill fs-5"></i>
+                <div>
+                    <span class="fw-bold">Holiday: {{ $holiday->title }}</span>
+                    <span class="ms-2 badge bg-success">{{ $holiday->is_paid ? 'Paid Leave — No Salary Deduction' : 'Unpaid Holiday' }}</span>
+                </div>
+            </div>
+        </div>
+        @endif
+
         {{-- KPI Quick Badges --}}
         <div class="row g-2 mb-3 attendance-kpi-grid">
             <div class="col-6 col-md-3">
@@ -335,7 +347,9 @@
                         $att = $attendances->get($emp->id);
                         $hasIn = $att && !empty($att->check_in);
                         $hasOut = $att && !empty($att->check_out);
-                        $defaultStatus = ($isSunday ?? false) ? 'Week Off' : 'Absent';
+                        $defaultStatus = ($isSunday ?? false)
+                            ? 'Week Off'
+                            : (($isPaidHoliday ?? false) ? 'Holiday' : 'Absent');
                         $status = $att ? $att->status : $defaultStatus;
 
                         // Data payload for modal view

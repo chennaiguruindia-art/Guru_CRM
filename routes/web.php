@@ -13,11 +13,13 @@ use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeeMonthlyAttendanceController;
 use App\Http\Controllers\EstimationController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\HrmDashboardController;
 use App\Http\Controllers\HrmPayslipController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\LeadController;
+use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentController;
@@ -247,6 +249,19 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
         ->name('hrm.payslips.print')->middleware('permission:' . $pickPermission('employees', 'view'));
     Route::delete('/hrm/payslips/{payslip}', [HrmPayslipController::class, 'destroy'])
         ->name('hrm.payslips.destroy')->middleware('permission:' . $pickPermission('employees', 'delete'));
+
+    // Super Admin Only: Holiday Management & Leave Management
+    Route::middleware(['role:super-admin'])->group(function () {
+        Route::get('/hrm/holidays', [HolidayController::class, 'index'])->name('hrm.holidays.index');
+        Route::post('/hrm/holidays', [HolidayController::class, 'store'])->name('hrm.holidays.store');
+        Route::delete('/hrm/holidays/{holiday}', [HolidayController::class, 'destroy'])->name('hrm.holidays.destroy');
+
+        Route::get('/hrm/leaves', [LeaveController::class, 'index'])->name('hrm.leaves.index');
+        Route::post('/hrm/leaves', [LeaveController::class, 'store'])->name('hrm.leaves.store');
+        Route::post('/hrm/leaves/{leave}/approve', [LeaveController::class, 'approve'])->name('hrm.leaves.approve');
+        Route::post('/hrm/leaves/{leave}/reject', [LeaveController::class, 'reject'])->name('hrm.leaves.reject');
+        Route::delete('/hrm/leaves/{leave}', [LeaveController::class, 'destroy'])->name('hrm.leaves.destroy');
+    });
 
     $resourceWithPerms('employees', EmployeeController::class, 'employees');
     Route::get('/old-employees', [EmployeeController::class, 'oldEmployees'])

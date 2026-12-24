@@ -56,6 +56,10 @@
                     ['label' => 'Payroll & Payslips', 'key' => 'hrm_payroll', 'icon' => 'bi-cash-stack', 'active' => ['hrm.payslips*'], 'items' => [
                         ['Monthly Payslips', 'bi-file-earmark-ruled', 'hrm.payslips', ['hrm.payslips*'], 'employees.view'],
                     ]],
+                    $isSuperAdmin ? ['label' => 'Leave & Holidays', 'key' => 'hrm_leave_holiday', 'icon' => 'bi-calendar2-heart-fill', 'active' => ['hrm.holidays*', 'hrm.leaves*'], 'items' => [
+                        ['Holiday Management', 'bi-calendar-event', 'hrm.holidays.index', ['hrm.holidays*'], null],
+                        ['Leave Management', 'bi-calendar2-minus', 'hrm.leaves.index', ['hrm.leaves*'], null],
+                    ]] : null,
                 ],
             ],
             [

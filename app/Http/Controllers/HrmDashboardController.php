@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Employee;
+use App\Models\Holiday;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -82,7 +83,7 @@ class HrmDashboardController extends Controller
             $presentToday = $rangeAttendances->where('status', 'Present')->count();
             $halfDayToday = $rangeAttendances->where('status', 'Half-Day')->count();
             $absentToday  = $rangeAttendances->where('status', 'Absent')->count();
-            $leaveToday   = $rangeAttendances->where('status', 'Leave')->count();
+            $leaveToday   = $rangeAttendances->whereIn('status', ['Leave', 'Holiday'])->count();
             $pendingPunch = $halfDayToday; // in range view, pending punch is not a single day snapshot
             $totalShifts  = $presentToday + $halfDayToday + $absentToday + $leaveToday;
             $attendanceRate = $totalShifts > 0 ? round((($presentToday + ($halfDayToday * 0.5)) / $totalShifts) * 100) : 0;
@@ -106,8 +107,11 @@ class HrmDashboardController extends Controller
             $presentToday = $todayAttendances->where('status', 'Present')->count();
             $halfDayToday = $todayAttendances->where('status', 'Half-Day')->count();
             $absentToday  = $todayAttendances->where('status', 'Absent')->count();
-            $leaveToday   = $todayAttendances->where('status', 'Leave')->count();
-            $pendingPunch = max(0, $totalStaff - ($presentToday + $halfDayToday + $absentToday + $leaveToday));
+            $leaveToday   = $todayAttendances->whereIn('status', ['Leave', 'Holiday'])->count();
+            $isPaidHolidayToday = (bool) Holiday::forDateAndBranch($targetDate, $selectedBranchId, true);
+            $pendingPunch = $isPaidHolidayToday
+                ? 0
+                : max(0, $totalStaff - ($presentToday + $halfDayToday + $absentToday + $leaveToday));
             $attendanceRate = $totalStaff > 0 ? round((($presentToday + ($halfDayToday * 0.5)) / $totalStaff) * 100) : 0;
 
             $livePunches = Attendance::with(['employee.branch'])

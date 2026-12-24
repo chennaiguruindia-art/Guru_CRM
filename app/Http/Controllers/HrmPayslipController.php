@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Employee;
+use App\Models\Holiday;
 use App\Models\Payslip;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -235,6 +236,8 @@ class HrmPayslipController extends Controller
             ->get()
             ->keyBy(fn ($a) => Carbon::parse($a->date)->toDateString());
 
+        $paidHolidayDates = Holiday::forMonth($salaryMonth, $employee->branch_id, true);
+
         $absentDays = 0.0;
         $paidSundays = 0;
         $workedDays = 0;
@@ -243,8 +246,8 @@ class HrmPayslipController extends Controller
             $currentDayDate = $date->copy()->day($day)->startOfDay();
             $dateKey = $currentDayDate->toDateString();
 
-            if ($currentDayDate->isSunday()) {
-                // All Sundays are automatic paid holidays (treated as Present)!
+            if ($currentDayDate->isSunday() || $paidHolidayDates->has($dateKey)) {
+                // All Sundays and configured paid holidays are automatic paid days (no salary deduction)!
                 $paidSundays++;
                 continue;
             }
@@ -256,7 +259,7 @@ class HrmPayslipController extends Controller
                 } elseif ($att->status === 'Half-Day') {
                     $workedDays += 0.5;
                     $absentDays += 0.5;
-                } elseif ($att->status === 'Leave') {
+                } elseif ($att->status === 'Leave' || $att->status === 'Holiday') {
                     $workedDays += 1;
                 } elseif ($att->status === 'Absent') {
                     $absentDays += 1.0;

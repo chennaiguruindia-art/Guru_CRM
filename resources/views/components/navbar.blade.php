@@ -14,11 +14,16 @@
         </div>
 
         @if(auth()->check() && (auth()->user()->hasRole('admin') || auth()->user()->hasRole('super-admin')))
+            @php
+                $hrmNeedsUnlock = auth()->user()->hasRole('admin')
+                    && ! auth()->user()->hasRole('super-admin')
+                    && session('hrm_unlocked') !== true;
+            @endphp
             <div class="btn-group btn-group-sm p-1 bg-light rounded-pill border ms-0 ms-sm-1 shadow-xs flex-shrink-0">
                 <a href="{{ route('dashboard') }}" class="btn btn-sm rounded-pill px-2 px-sm-3 py-1 fw-semibold {{ !request()->is('hrm*') && !request()->is('employees*') && !request()->is('old-employees*') && !request()->is('attendance*') ? 'btn-success text-white shadow-sm' : 'text-secondary' }}" style="font-size: clamp(0.72rem, 2.6vw, 0.84rem);">
                     <i class="bi bi-briefcase-fill me-1"></i>CRM
                 </a>
-                <a href="{{ route('hrm.dashboard') }}" class="btn btn-sm rounded-pill px-2 px-sm-3 py-1 fw-semibold {{ request()->is('hrm*') || request()->is('employees*') || request()->is('old-employees*') || request()->is('attendance*') ? 'btn-success text-white shadow-sm' : 'text-secondary' }}" style="font-size: clamp(0.72rem, 2.6vw, 0.84rem);">
+                <a href="{{ route('hrm.dashboard') }}" @if($hrmNeedsUnlock) data-hrm-locked="1" @endif class="btn btn-sm rounded-pill px-2 px-sm-3 py-1 fw-semibold {{ request()->is('hrm*') || request()->is('employees*') || request()->is('old-employees*') || request()->is('attendance*') ? 'btn-success text-white shadow-sm' : 'text-secondary' }}" style="font-size: clamp(0.72rem, 2.6vw, 0.84rem);">
                     <i class="bi bi-people-fill me-1"></i>HRM<span class="d-none d-sm-inline"> Portal</span>
                 </a>
             </div>

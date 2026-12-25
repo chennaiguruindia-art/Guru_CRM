@@ -145,6 +145,9 @@ Route::prefix('v1')->group(function () use ($pickPermission, $apiResourceWithPer
         // ─── CRM & Admin API Routes (Strictly Super Admin & Branch Admins ONLY) ───
         Route::middleware(['role:super-admin,admin'])->group(function () use ($pickPermission, $apiResourceWithPerms) {
 
+        Route::post('hrm/unlock', [\App\Http\Controllers\HrmUnlockController::class, 'unlockApi'])
+            ->name('api.hrm.unlock');
+
         // Dashboard & Analytics
         Route::get('dashboard', [DashboardController::class, 'index'])->name('api.dashboard');
         Route::get('dashboard/stats', [DashboardController::class, 'stats'])->name('api.dashboard.stats');
@@ -207,34 +210,36 @@ Route::prefix('v1')->group(function () use ($pickPermission, $apiResourceWithPer
         Route::patch('tasks/{task}/status', [TaskController::class, 'updateStatus'])
             ->name('api.tasks.status')->middleware('permission:' . $pickPermission('tasks', 'edit', 'create'));
 
-        Route::get('attendance', [AttendanceController::class, 'index'])
-            ->name('api.attendance.index')->middleware('permission:' . $pickPermission('attendance', 'view'));
-        Route::post('attendance', [AttendanceController::class, 'store'])
-            ->name('api.attendance.store')->middleware('permission:' . $pickPermission('attendance', 'create'));
-        Route::post('attendance/punch', [AttendanceController::class, 'punch'])
-            ->name('api.attendance.punch')->middleware('permission:' . $pickPermission('attendance', 'create'));
-        Route::get('attendance/my-attendance', [AttendanceController::class, 'myAttendance'])
-            ->name('api.attendance.my_attendance')->middleware('permission:' . $pickPermission('attendance', 'view'));
-        Route::get('attendance/checkin-requests', [AttendanceController::class, 'checkinRequests'])
-            ->name('api.attendance.checkin_requests.index');
-        Route::post('attendance/checkin-requests/{checkinRequest}/approve', [AttendanceController::class, 'approveCheckinRequest'])
-            ->name('api.attendance.checkin_requests.approve');
-        Route::post('attendance/checkin-requests/{checkinRequest}/reject', [AttendanceController::class, 'rejectCheckinRequest'])
-            ->name('api.attendance.checkin_requests.reject');
+        Route::middleware(['hrm.unlock'])->group(function () use ($pickPermission, $apiResourceWithPerms) {
+            Route::get('attendance', [AttendanceController::class, 'index'])
+                ->name('api.attendance.index')->middleware('permission:' . $pickPermission('attendance', 'view'));
+            Route::post('attendance', [AttendanceController::class, 'store'])
+                ->name('api.attendance.store')->middleware('permission:' . $pickPermission('attendance', 'create'));
+            Route::post('attendance/punch', [AttendanceController::class, 'punch'])
+                ->name('api.attendance.punch')->middleware('permission:' . $pickPermission('attendance', 'create'));
+            Route::get('attendance/my-attendance', [AttendanceController::class, 'myAttendance'])
+                ->name('api.attendance.my_attendance')->middleware('permission:' . $pickPermission('attendance', 'view'));
+            Route::get('attendance/checkin-requests', [AttendanceController::class, 'checkinRequests'])
+                ->name('api.attendance.checkin_requests.index');
+            Route::post('attendance/checkin-requests/{checkinRequest}/approve', [AttendanceController::class, 'approveCheckinRequest'])
+                ->name('api.attendance.checkin_requests.approve');
+            Route::post('attendance/checkin-requests/{checkinRequest}/reject', [AttendanceController::class, 'rejectCheckinRequest'])
+                ->name('api.attendance.checkin_requests.reject');
 
-        $apiResourceWithPerms('employees', EmployeeController::class, 'employees');
-        Route::post('employees/{employee}/reset-password', [EmployeeController::class, 'resetPortalPassword'])
-            ->name('api.employees.reset_password');
+            $apiResourceWithPerms('employees', EmployeeController::class, 'employees');
+            Route::post('employees/{employee}/reset-password', [EmployeeController::class, 'resetPortalPassword'])
+                ->name('api.employees.reset_password');
 
-        // Monthly Attendance & Two-Step Paid Leave / LOP Approval
-        Route::get('hrm/monthly-attendance', [\App\Http\Controllers\Api\EmployeeMonthlyAttendanceController::class, 'index'])
-            ->name('api.hrm.monthly_attendance')->middleware('permission:' . $pickPermission('attendance', 'view'));
-        Route::post('hrm/monthly-attendance/sync', [\App\Http\Controllers\Api\EmployeeMonthlyAttendanceController::class, 'sync'])
-            ->name('api.hrm.monthly_attendance.sync')->middleware('permission:' . $pickPermission('attendance', 'create'));
-        Route::post('hrm/monthly-attendance/{record}/approve', [\App\Http\Controllers\Api\EmployeeMonthlyAttendanceController::class, 'approve'])
-            ->name('api.hrm.monthly_attendance.approve');
-        Route::post('hrm/monthly-attendance/{record}/reopen', [\App\Http\Controllers\Api\EmployeeMonthlyAttendanceController::class, 'reopen'])
-            ->name('api.hrm.monthly_attendance.reopen')->middleware('role:super-admin');
+            // Monthly Attendance & Two-Step Paid Leave / LOP Approval
+            Route::get('hrm/monthly-attendance', [\App\Http\Controllers\Api\EmployeeMonthlyAttendanceController::class, 'index'])
+                ->name('api.hrm.monthly_attendance')->middleware('permission:' . $pickPermission('attendance', 'view'));
+            Route::post('hrm/monthly-attendance/sync', [\App\Http\Controllers\Api\EmployeeMonthlyAttendanceController::class, 'sync'])
+                ->name('api.hrm.monthly_attendance.sync')->middleware('permission:' . $pickPermission('attendance', 'create'));
+            Route::post('hrm/monthly-attendance/{record}/approve', [\App\Http\Controllers\Api\EmployeeMonthlyAttendanceController::class, 'approve'])
+                ->name('api.hrm.monthly_attendance.approve');
+            Route::post('hrm/monthly-attendance/{record}/reopen', [\App\Http\Controllers\Api\EmployeeMonthlyAttendanceController::class, 'reopen'])
+                ->name('api.hrm.monthly_attendance.reopen')->middleware('role:super-admin');
+        });
         $apiResourceWithPerms('vendors', VendorController::class, 'vendors');
         $apiResourceWithPerms('purchases', PurchaseController::class, 'purchases');
 

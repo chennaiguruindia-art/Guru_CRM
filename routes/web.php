@@ -16,6 +16,7 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\HrmDashboardController;
 use App\Http\Controllers\HrmPayslipController;
+use App\Http\Controllers\HrmUnlockController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\LeadController;
@@ -232,62 +233,70 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
     $resourceWithPerms('amc', AmcController::class, 'amc');
 
     // Operations Section
-    // Admin Dedicated HRM Suite
-    Route::get('/hrm', [HrmDashboardController::class, 'index'])
-        ->name('hrm.dashboard')->middleware('permission:' . $pickPermission('employees', 'view'));
-    Route::get('/hrm/reports', [HrmDashboardController::class, 'report'])
-        ->name('hrm.report')->middleware('permission:' . $pickPermission('attendance', 'view'));
-    Route::get('/hrm/monthly-attendance', [EmployeeMonthlyAttendanceController::class, 'index'])
-        ->name('hrm.monthly_attendance')->middleware('permission:' . $pickPermission('attendance', 'view'));
-    Route::post('/hrm/monthly-attendance/sync', [EmployeeMonthlyAttendanceController::class, 'sync'])
-        ->name('hrm.monthly_attendance.sync')->middleware('permission:' . $pickPermission('attendance', 'create'));
-    Route::post('/hrm/monthly-attendance/{record}/approve', [EmployeeMonthlyAttendanceController::class, 'approveRow'])
-        ->name('hrm.monthly_attendance.approve')->middleware('role:super-admin,admin');
-    Route::post('/hrm/monthly-attendance/{record}/reopen', [EmployeeMonthlyAttendanceController::class, 'reopen'])
-        ->name('hrm.monthly_attendance.reopen')->middleware('role:super-admin');
-    Route::get('/hrm/payslips', [HrmPayslipController::class, 'index'])
-        ->name('hrm.payslips')->middleware('permission:' . $pickPermission('employees', 'view'));
-    Route::post('/hrm/payslips', [HrmPayslipController::class, 'store'])
-        ->name('hrm.payslips.store')->middleware('permission:' . $pickPermission('employees', 'edit'));
-    Route::get('/hrm/payslips/{employee}/{month}/print', [HrmPayslipController::class, 'print'])
-        ->name('hrm.payslips.print')->middleware('permission:' . $pickPermission('employees', 'view'));
-    Route::delete('/hrm/payslips/{payslip}', [HrmPayslipController::class, 'destroy'])
-        ->name('hrm.payslips.destroy')->middleware('permission:' . $pickPermission('employees', 'delete'));
+    // Admin Dedicated HRM Suite (Password-gated for non-Super-Admin Admins)
+    Route::post('/hrm/unlock', [HrmUnlockController::class, 'unlockWeb'])
+        ->name('hrm.unlock')->middleware('role:super-admin,admin');
 
-    // Super Admin Only: Holiday Management & Leave Management
-    Route::middleware(['role:super-admin'])->group(function () {
-        Route::get('/hrm/holidays', [HolidayController::class, 'index'])->name('hrm.holidays.index');
-        Route::post('/hrm/holidays', [HolidayController::class, 'store'])->name('hrm.holidays.store');
-        Route::delete('/hrm/holidays/{holiday}', [HolidayController::class, 'destroy'])->name('hrm.holidays.destroy');
+    Route::middleware(['hrm.unlock'])->group(function () use ($pickPermission, $resourceWithPerms) {
+        Route::get('/hrm', [HrmDashboardController::class, 'index'])
+            ->name('hrm.dashboard')->middleware('permission:' . $pickPermission('employees', 'view'));
+        Route::get('/hrm/reports', [HrmDashboardController::class, 'report'])
+            ->name('hrm.report')->middleware('permission:' . $pickPermission('attendance', 'view'));
+        Route::get('/hrm/monthly-attendance', [EmployeeMonthlyAttendanceController::class, 'index'])
+            ->name('hrm.monthly_attendance')->middleware('permission:' . $pickPermission('attendance', 'view'));
+        Route::post('/hrm/monthly-attendance/sync', [EmployeeMonthlyAttendanceController::class, 'sync'])
+            ->name('hrm.monthly_attendance.sync')->middleware('permission:' . $pickPermission('attendance', 'create'));
+        Route::post('/hrm/monthly-attendance/{record}/approve', [EmployeeMonthlyAttendanceController::class, 'approveRow'])
+            ->name('hrm.monthly_attendance.approve')->middleware('role:super-admin,admin');
+        Route::post('/hrm/monthly-attendance/{record}/reopen', [EmployeeMonthlyAttendanceController::class, 'reopen'])
+            ->name('hrm.monthly_attendance.reopen')->middleware('role:super-admin');
+        Route::get('/hrm/payslips', [HrmPayslipController::class, 'index'])
+            ->name('hrm.payslips')->middleware('permission:' . $pickPermission('employees', 'view'));
+        Route::post('/hrm/payslips', [HrmPayslipController::class, 'store'])
+            ->name('hrm.payslips.store')->middleware('permission:' . $pickPermission('employees', 'edit'));
+        Route::get('/hrm/payslips/{employee}/{month}/print', [HrmPayslipController::class, 'print'])
+            ->name('hrm.payslips.print')->middleware('permission:' . $pickPermission('employees', 'view'));
+        Route::delete('/hrm/payslips/{payslip}', [HrmPayslipController::class, 'destroy'])
+            ->name('hrm.payslips.destroy')->middleware('permission:' . $pickPermission('employees', 'delete'));
 
-        Route::get('/hrm/leaves', [LeaveController::class, 'index'])->name('hrm.leaves.index');
-        Route::post('/hrm/leaves', [LeaveController::class, 'store'])->name('hrm.leaves.store');
-        Route::post('/hrm/leaves/{leave}/approve', [LeaveController::class, 'approve'])->name('hrm.leaves.approve');
-        Route::post('/hrm/leaves/{leave}/reject', [LeaveController::class, 'reject'])->name('hrm.leaves.reject');
-        Route::delete('/hrm/leaves/{leave}', [LeaveController::class, 'destroy'])->name('hrm.leaves.destroy');
+        // Super Admin Only: Holiday Management & Leave Management
+        Route::middleware(['role:super-admin'])->group(function () {
+            Route::get('/hrm/holidays', [HolidayController::class, 'index'])->name('hrm.holidays.index');
+            Route::post('/hrm/holidays', [HolidayController::class, 'store'])->name('hrm.holidays.store');
+            Route::delete('/hrm/holidays/{holiday}', [HolidayController::class, 'destroy'])->name('hrm.holidays.destroy');
+
+            Route::get('/hrm/leaves', [LeaveController::class, 'index'])->name('hrm.leaves.index');
+            Route::post('/hrm/leaves', [LeaveController::class, 'store'])->name('hrm.leaves.store');
+            Route::post('/hrm/leaves/{leave}/approve', [LeaveController::class, 'approve'])->name('hrm.leaves.approve');
+            Route::post('/hrm/leaves/{leave}/reject', [LeaveController::class, 'reject'])->name('hrm.leaves.reject');
+            Route::delete('/hrm/leaves/{leave}', [LeaveController::class, 'destroy'])->name('hrm.leaves.destroy');
+        });
+
+        $resourceWithPerms('employees', EmployeeController::class, 'employees');
+        Route::get('/old-employees', [EmployeeController::class, 'oldEmployees'])
+            ->name('employees.old')->middleware('role:super-admin');
+        Route::post('/employees/{employee}/disable', [EmployeeController::class, 'disable'])
+            ->name('employees.disable')->middleware('role:super-admin');
+        Route::post('/employees/{employee}/enable', [EmployeeController::class, 'enable'])
+            ->name('employees.enable')->middleware('role:super-admin');
+        Route::post('/employees/{employee}/reset-password', [EmployeeController::class, 'resetPortalPassword'])
+            ->name('employees.reset-password')->middleware('role:super-admin,admin');
+        Route::get('/employees/{employee}/documents/{type}', [EmployeeController::class, 'downloadDocument'])
+            ->name('employees.documents.download')->middleware('permission:' . $pickPermission('employees', 'view'));
     });
 
-    $resourceWithPerms('employees', EmployeeController::class, 'employees');
-    Route::get('/old-employees', [EmployeeController::class, 'oldEmployees'])
-        ->name('employees.old')->middleware('role:super-admin');
-    Route::post('/employees/{employee}/disable', [EmployeeController::class, 'disable'])
-        ->name('employees.disable')->middleware('role:super-admin');
-    Route::post('/employees/{employee}/enable', [EmployeeController::class, 'enable'])
-        ->name('employees.enable')->middleware('role:super-admin');
-    Route::post('/employees/{employee}/reset-password', [EmployeeController::class, 'resetPortalPassword'])
-        ->name('employees.reset-password')->middleware('role:super-admin,admin');
-    Route::get('/employees/{employee}/documents/{type}', [EmployeeController::class, 'downloadDocument'])
-        ->name('employees.documents.download')->middleware('permission:' . $pickPermission('employees', 'view'));
     $resourceWithPerms('tasks', TaskController::class, 'tasks');
 
-    Route::get('/attendance', [AttendanceController::class, 'index'])
-        ->name('attendance.index')->middleware('permission:' . $pickPermission('attendance', 'view'));
-    Route::post('/attendance', [AttendanceController::class, 'store'])
-        ->name('attendance.store')->middleware('permission:' . $pickPermission('attendance', 'create'));
-    Route::post('/attendance/checkin-requests/{checkinRequest}/approve', [AttendanceController::class, 'approveCheckinRequest'])
-        ->name('attendance.checkin_requests.approve')->middleware('role:super-admin,admin');
-    Route::post('/attendance/checkin-requests/{checkinRequest}/reject', [AttendanceController::class, 'rejectCheckinRequest'])
-        ->name('attendance.checkin_requests.reject')->middleware('role:super-admin,admin');
+    Route::middleware(['hrm.unlock'])->group(function () use ($pickPermission) {
+        Route::get('/attendance', [AttendanceController::class, 'index'])
+            ->name('attendance.index')->middleware('permission:' . $pickPermission('attendance', 'view'));
+        Route::post('/attendance', [AttendanceController::class, 'store'])
+            ->name('attendance.store')->middleware('permission:' . $pickPermission('attendance', 'create'));
+        Route::post('/attendance/checkin-requests/{checkinRequest}/approve', [AttendanceController::class, 'approveCheckinRequest'])
+            ->name('attendance.checkin_requests.approve')->middleware('role:super-admin,admin');
+        Route::post('/attendance/checkin-requests/{checkinRequest}/reject', [AttendanceController::class, 'rejectCheckinRequest'])
+            ->name('attendance.checkin_requests.reject')->middleware('role:super-admin,admin');
+    });
 
     $resourceWithPerms('vendors', VendorController::class, 'vendors');
     $resourceWithPerms('purchases', PurchaseController::class, 'purchases');

@@ -32,6 +32,13 @@ class EnsureActiveUser
             ]);
         }
 
+        if (! $request->expectsJson() && ! $request->is('api/*') && $request->isMethod('get')) {
+            if ($request->session()->get('hrm_unlocked') === true
+                && ! $request->is('hrm', 'hrm/*', 'employees', 'employees/*', 'old-employees', 'attendance', 'attendance/*', 'attendance-selfies/*')) {
+                $request->session()->forget('hrm_unlocked');
+            }
+        }
+
         return $next($request);
     }
 }

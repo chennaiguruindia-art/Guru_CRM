@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'permission' => \App\Http\Middleware\CheckPermission::class,
             'role' => \App\Http\Middleware\CheckRole::class,
+            'hrm.unlock' => \App\Http\Middleware\EnsureHrmUnlocked::class,
         ]);
         $middleware->appendToGroup('web', \App\Http\Middleware\EnsureActiveUser::class);
         $middleware->appendToGroup('api', \App\Http\Middleware\EnsureActiveUser::class);

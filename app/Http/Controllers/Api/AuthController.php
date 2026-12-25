@@ -234,6 +234,9 @@ class AuthController extends BaseApiController
         /** @var User $user */
         $user = $request->user();
 
+        $tokenId = $user->currentAccessToken()?->id;
+        \Illuminate\Support\Facades\Cache::forget(\App\Http\Middleware\EnsureHrmUnlocked::apiUnlockCacheKey($user->id, $tokenId));
+
         // Revoke the current access token
         $user->currentAccessToken()?->delete();
 

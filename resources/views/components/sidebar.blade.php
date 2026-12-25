@@ -250,9 +250,14 @@
                         <div class="collapse {{ $isGroupActive($group) ? 'show' : '' }}" id="menu-{{ \Illuminate\Support\Str::slug($group['label']) }}">
                             <ul class="sidebar-sub-menu list-unstyled">
                                 @foreach ($group['items'] as $item)
+                                    @php
+                                        $isHrmItemLink = str_starts_with($item[2], 'hrm.') || str_starts_with($item[2], 'employees.') || str_starts_with($item[2], 'attendance.');
+                                        $lockHrmLink = $isHrmItemLink && $isAdmin && session('hrm_unlocked') !== true;
+                                    @endphp
                                     <li>
                                         <div class="side-item">
                                             <a href="{{ route($item[2]) }}"
+                                               @if($lockHrmLink) data-hrm-locked="1" @endif
                                                class="sidebar-sub-link {{ request()->routeIs($item[3]) ? 'active' : '' }}"
                                                data-pin-key="{{ $item[2] }}" data-pin-label="{{ $item[0] }}"
                                                data-pin-icon="{{ $item[1] }}" data-pin-href="{{ route($item[2]) }}">

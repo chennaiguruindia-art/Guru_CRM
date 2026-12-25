@@ -123,6 +123,65 @@
             </div>
         </div>
 
+        {{-- Pending Late Check-In Approval Requests (Super Admin & Respective Branch Admin) --}}
+        @if(isset($pendingCheckinRequests) && $pendingCheckinRequests->isNotEmpty())
+            <div class="card border-0 shadow-sm mb-4" style="border-left: 4px solid #f59e0b !important; border-radius: 14px; overflow: hidden;">
+                <div class="card-header bg-warning-subtle bg-opacity-50 border-bottom py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="fw-bold text-dark small d-flex align-items-center gap-2">
+                        <i class="bi bi-clock-history text-warning-emphasis fs-5"></i>
+                        <span>Pending Late Check-In Requests ({{ $pendingCheckinRequests->count() }})</span>
+                    </div>
+                    <span class="badge bg-warning text-dark rounded-pill">Either Branch Admin or Super Admin can accept</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light small text-uppercase text-muted">
+                            <tr>
+                                <th class="ps-3">Employee</th>
+                                <th>Date</th>
+                                <th>Requested Time</th>
+                                <th>Location</th>
+                                <th class="text-end pe-3">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($pendingCheckinRequests as $req)
+                                <tr>
+                                    <td class="ps-3">
+                                        <div class="fw-bold text-dark">{{ $req->employee?->name ?? 'Employee' }}</div>
+                                        <div class="small text-muted font-monospace">{{ $req->employee?->employee_code }} &middot; {{ $req->branch?->name ?? '—' }}</div>
+                                    </td>
+                                    <td class="small fw-semibold">{{ \Carbon\Carbon::parse($req->date)->format('d M Y') }}</td>
+                                    <td>
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace">
+                                            {{ \Carbon\Carbon::parse($req->requested_time, 'Asia/Kolkata')->format('h:i A') }}
+                                        </span>
+                                    </td>
+                                    <td class="small text-muted" style="max-width:220px;">
+                                        <span class="d-inline-block text-truncate w-100" title="{{ $req->address }}">{{ $req->address ?: 'GPS Captured' }}</span>
+                                    </td>
+                                    <td class="text-end pe-3 text-nowrap">
+                                        <form method="POST" action="{{ route('attendance.checkin_requests.approve', $req) }}" class="d-inline">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold">
+                                                <i class="bi bi-check-lg me-1"></i>Accept
+                                            </button>
+                                        </form>
+                                        <form method="POST" action="{{ route('attendance.checkin_requests.reject', $req) }}" class="d-inline ms-1">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                                                <i class="bi bi-x-lg me-1"></i>Reject
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
+
         {{-- Toolbar matching reference design --}}
         <div class="attendance-toolbar d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-2 border-bottom">
             

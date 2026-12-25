@@ -207,6 +207,32 @@
                                     <i class="bi bi-camera-fill me-2"></i>Punch In Now
                                 </button>
                             </form>
+                        @elseif(!empty($windowCheck['can_request_approval']))
+                            @if(isset($todayCheckinRequest) && $todayCheckinRequest && $todayCheckinRequest->isPending())
+                                <div class="mb-2">
+                                    <i class="bi bi-hourglass-split text-warning" style="font-size: 3rem;"></i>
+                                </div>
+                                <h5 class="fw-bold text-dark mb-1">Approval Pending</h5>
+                                <p class="text-muted small mb-0">
+                                    Late check-in requested at <strong>{{ \Carbon\Carbon::parse($todayCheckinRequest->requested_time, 'Asia/Kolkata')->format('h:i A') }}</strong>. Waiting for Branch Admin / Super Admin approval.
+                                </p>
+                            @else
+                                <div class="mb-2">
+                                    <i class="bi bi-send-check-fill text-warning" style="font-size: 3rem;"></i>
+                                </div>
+                                <h5 class="fw-bold text-dark mb-1">Late Check-In Approval</h5>
+                                <p class="text-muted small mb-3">{{ $windowCheck['message'] }}</p>
+
+                                <form method="POST" action="{{ route('portal.punch_in') }}" id="quickPunchInForm">
+                                    @csrf
+                                    <input type="hidden" name="latitude" id="quickInLat">
+                                    <input type="hidden" name="longitude" id="quickInLng">
+                                    <input type="hidden" name="selfie_data" id="quickInSelfie">
+                                    <button type="button" onclick="openQuickSelfieModal('quickPunchInForm', 'quickInSelfie', 'Request Late Check-In')" class="btn btn-warning text-dark btn-lg px-4 py-2 rounded-pill fw-semibold shadow-sm">
+                                        <i class="bi bi-camera-fill me-2"></i>Request Late Check-In
+                                    </button>
+                                </form>
+                            @endif
                         @else
                             <div class="mb-2">
                                 <i class="bi bi-lock-fill text-secondary" style="font-size: 3rem;"></i>

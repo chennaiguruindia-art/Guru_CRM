@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendance;
+use App\Models\AttendanceCheckinRequest;
 use App\Models\Employee;
 use App\Models\EmployeeMonthlyAttendance;
 use App\Models\Payslip;
@@ -44,16 +45,22 @@ class PortalController extends Controller
 
             $hasCheckedIn = $todayAttendance && !empty($todayAttendance->check_in);
             $hasCheckedOut = $todayAttendance && !empty($todayAttendance->check_out);
+            $todayCheckinRequest = AttendanceCheckinRequest::where('employee_id', $employee->id)
+                ->where('date', $today)
+                ->first();
+        } else {
+            $todayCheckinRequest = null;
         }
 
-        $checkInWindow = AttendanceRuleService::isCheckInAllowed();
+        $checkInWindow = AttendanceRuleService::isCheckInAllowed(null, $user?->id);
 
         return view('portal.punch', compact(
             'employee',
             'todayAttendance',
             'hasCheckedIn',
             'hasCheckedOut',
-            'checkInWindow'
+            'checkInWindow',
+            'todayCheckinRequest'
         ));
     }
 
@@ -128,9 +135,14 @@ class PortalController extends Controller
             // Latest Month Payslip preview
             $currentMonth = now('Asia/Kolkata')->format('Y-m');
             $currentPayslip = $this->getPayslipForMonth($employee, $currentMonth);
+            $todayCheckinRequest = AttendanceCheckinRequest::where('employee_id', $employee->id)
+                ->where('date', $today)
+                ->first();
+        } else {
+            $todayCheckinRequest = null;
         }
 
-        $checkInWindow = AttendanceRuleService::isCheckInAllowed();
+        $checkInWindow = AttendanceRuleService::isCheckInAllowed(null, $user?->id);
 
         return view('portal.dashboard', compact(
             'employee',
@@ -144,7 +156,8 @@ class PortalController extends Controller
             'attendancePercentage',
             'currentPayslip',
             'profileCompletion',
-            'checkInWindow'
+            'checkInWindow',
+            'todayCheckinRequest'
         ));
     }
 
@@ -172,9 +185,54 @@ class PortalController extends Controller
             return back()->with('info', 'You have already punched in today at ' . Carbon::parse($attendance->check_in, 'Asia/Kolkata')->format('h:i A'));
         }
 
-        // Check if Check-In time window is currently allowed (Up to 10:30 AM OR 1:30 PM - 2:00 PM)
-        $windowCheck = AttendanceRuleService::isCheckInAllowed($nowTime);
+        // Check if Check-In time window is currently allowed (Up to 10:45 AM OR 1:30 PM - 2:15 PM)
+        $windowCheck = AttendanceRuleService::isCheckInAllowed($nowTime, $user->id);
         if (! $windowCheck['allowed']) {
+            if (! empty($windowCheck['can_request_approval'])) {
+                $existingRequest = AttendanceCheckinRequest::where('employee_id', $employee->id)
+                    ->where('date', $today)
+                    ->first();
+
+                if ($existingRequest && $existingRequest->isPending()) {
+                    return back()->with('info', 'Your late check-in request (submitted at ' . Carbon::parse($existingRequest->requested_time, 'Asia/Kolkata')->format('h:i A') . ') is already waiting for Branch Admin / Super Admin approval.');
+                }
+
+                $selfieInput = $request->file('selfie') ?? $request->input('selfie_data');
+                if (! $selfieInput) {
+                    return back()->with('error', 'Live selfie is required to send Late Check-In Request.');
+                }
+                $selfiePath = AttendanceRuleService::storeSelfieImage($employee->id, 'in', $today, $selfieInput);
+                if (! $selfiePath) {
+                    return back()->with('error', 'Unable to store selfie image on server. Please contact administrator.');
+                }
+
+                $checkinReq = AttendanceCheckinRequest::updateOrCreate(
+                    ['employee_id' => $employee->id, 'date' => $today],
+                    [
+                        'user_id' => $user->id,
+                        'branch_id' => $employee->branch_id,
+                        'requested_time' => $nowTime,
+                        'latitude' => $request->input('latitude'),
+                        'longitude' => $request->input('longitude'),
+                        'address' => $request->input('address'),
+                        'check_in_image' => $selfiePath,
+                        'notes' => $request->input('notes'),
+                        'status' => AttendanceCheckinRequest::STATUS_PENDING,
+                        'reviewed_by' => null,
+                        'reviewed_at' => null,
+                        'review_remarks' => null,
+                    ]
+                );
+
+                AuditLogger::log('late_checkin_request', 'attendance_checkin_requests', $checkinReq->id, null, [
+                    'employee' => $employee->name,
+                    'requested_time' => $nowTime,
+                    'branch_id' => $employee->branch_id,
+                ]);
+
+                return back()->with('success', 'Late check-in request submitted at ' . now('Asia/Kolkata')->format('h:i A') . '. Waiting for Branch Admin or Super Admin approval.');
+            }
+
             return back()->with('error', $windowCheck['message']);
         }
 

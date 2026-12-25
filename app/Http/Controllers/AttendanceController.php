@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendance;
+use App\Models\AttendanceCheckinRequest;
 use App\Models\Branch;
 use App\Models\Employee;
 use App\Models\Holiday;
@@ -144,6 +145,13 @@ class AttendanceController extends Controller
             ->distinct()
             ->pluck('department');
 
+        $pendingCheckinRequests = AttendanceCheckinRequest::with(['employee', 'branch'])
+            ->where('status', AttendanceCheckinRequest::STATUS_PENDING)
+            ->when($selectedBranchId, fn ($q) => $q->where('branch_id', $selectedBranchId))
+            ->orderByDesc('date')
+            ->orderByDesc('requested_time')
+            ->get();
+
         return view('attendance.index', compact(
             'employees',
             'attendances',
@@ -166,7 +174,8 @@ class AttendanceController extends Controller
             'departments',
             'search',
             'department',
-            'statusFilter'
+            'statusFilter',
+            'pendingCheckinRequests'
         ));
     }
 
@@ -210,6 +219,56 @@ class AttendanceController extends Controller
         AuditLogger::log('update', 'attendances', 0);
 
         return redirect()->route('attendance.index', ['date' => $date])->with('success', 'Attendance updated successfully!');
+    }
+
+    /**
+     * Accept a late check-in request (Super Admin OR respective Branch Admin).
+     */
+    public function approveCheckinRequest(Request $request, AttendanceCheckinRequest $checkinRequest): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user && $user->hasAnyRole(['super-admin', 'admin']), 403, 'Unauthorized.');
+
+        if (! $user->canSeeAllBranches() && (int) $checkinRequest->branch_id !== (int) $user->branchId()) {
+            abort(403, 'You can only approve check-in requests for your own branch.');
+        }
+
+        if (! $checkinRequest->isPending()) {
+            return back()->with('info', 'This check-in request has already been reviewed.');
+        }
+
+        $attendance = $checkinRequest->approveBy($user, $request->input('review_remarks'));
+
+        AuditLogger::log('approve_late_checkin', 'attendance_checkin_requests', $checkinRequest->id, null, [
+            'employee_id' => $checkinRequest->employee_id,
+            'attendance_id' => $attendance->id,
+            'requested_time' => $checkinRequest->requested_time,
+        ]);
+
+        return back()->with('success', "Late check-in approved for {$checkinRequest->employee?->name} at " . Carbon::parse($checkinRequest->requested_time, 'Asia/Kolkata')->format('h:i A') . '.');
+    }
+
+    /**
+     * Reject a late check-in request (Super Admin OR respective Branch Admin).
+     */
+    public function rejectCheckinRequest(Request $request, AttendanceCheckinRequest $checkinRequest): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user && $user->hasAnyRole(['super-admin', 'admin']), 403, 'Unauthorized.');
+
+        if (! $user->canSeeAllBranches() && (int) $checkinRequest->branch_id !== (int) $user->branchId()) {
+            abort(403, 'You can only reject check-in requests for your own branch.');
+        }
+
+        if (! $checkinRequest->isPending()) {
+            return back()->with('info', 'This check-in request has already been reviewed.');
+        }
+
+        $checkinRequest->rejectBy($user, $request->input('review_remarks'));
+
+        AuditLogger::log('reject_late_checkin', 'attendance_checkin_requests', $checkinRequest->id);
+
+        return back()->with('success', "Late check-in request rejected for {$checkinRequest->employee?->name}.");
     }
 
     protected function exportCsv($employees, $attendances, string $date): StreamedResponse

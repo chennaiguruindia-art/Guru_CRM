@@ -215,6 +215,12 @@ Route::prefix('v1')->group(function () use ($pickPermission, $apiResourceWithPer
             ->name('api.attendance.punch')->middleware('permission:' . $pickPermission('attendance', 'create'));
         Route::get('attendance/my-attendance', [AttendanceController::class, 'myAttendance'])
             ->name('api.attendance.my_attendance')->middleware('permission:' . $pickPermission('attendance', 'view'));
+        Route::get('attendance/checkin-requests', [AttendanceController::class, 'checkinRequests'])
+            ->name('api.attendance.checkin_requests.index');
+        Route::post('attendance/checkin-requests/{checkinRequest}/approve', [AttendanceController::class, 'approveCheckinRequest'])
+            ->name('api.attendance.checkin_requests.approve');
+        Route::post('attendance/checkin-requests/{checkinRequest}/reject', [AttendanceController::class, 'rejectCheckinRequest'])
+            ->name('api.attendance.checkin_requests.reject');
 
         $apiResourceWithPerms('employees', EmployeeController::class, 'employees');
         Route::post('employees/{employee}/reset-password', [EmployeeController::class, 'resetPortalPassword'])

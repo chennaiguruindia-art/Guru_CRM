@@ -284,6 +284,10 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
         ->name('attendance.index')->middleware('permission:' . $pickPermission('attendance', 'view'));
     Route::post('/attendance', [AttendanceController::class, 'store'])
         ->name('attendance.store')->middleware('permission:' . $pickPermission('attendance', 'create'));
+    Route::post('/attendance/checkin-requests/{checkinRequest}/approve', [AttendanceController::class, 'approveCheckinRequest'])
+        ->name('attendance.checkin_requests.approve')->middleware('role:super-admin,admin');
+    Route::post('/attendance/checkin-requests/{checkinRequest}/reject', [AttendanceController::class, 'rejectCheckinRequest'])
+        ->name('attendance.checkin_requests.reject')->middleware('role:super-admin,admin');
 
     $resourceWithPerms('vendors', VendorController::class, 'vendors');
     $resourceWithPerms('purchases', PurchaseController::class, 'purchases');

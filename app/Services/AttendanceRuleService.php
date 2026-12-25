@@ -10,12 +10,26 @@ use Illuminate\Support\Facades\Storage;
 class AttendanceRuleService
 {
     /**
+     * Specific User IDs permitted to submit a late check-in approval request after 10:45 AM:
+     * 11: Evans, 13: Jai Shankar, 14: Hirdesh, 15: ArunKumar, 16: Punithkumar, 17: Sathish
+     */
+    public const LATE_CHECKIN_REQUEST_USER_IDS = [11, 13, 14, 15, 16, 17];
+
+    public static function canRequestLateCheckIn(?int $userId): bool
+    {
+        return $userId !== null && in_array((int) $userId, self::LATE_CHECKIN_REQUEST_USER_IDS, true);
+    }
+
+    /**
      * Check if Check-In is permitted at the specified time.
      * Allowed:
-     * 1. Morning: Up to 10:30 AM
-     * 2. Afternoon: 01:30 PM (13:30) to 02:00 PM (14:00)
+     * 1. Morning: Up to 10:45 AM
+     * 2. Afternoon: 01:30 PM (13:30) to 02:15 PM (14:15)
+     * 3. After 10:45 AM (outside afternoon window):
+     *    - Listed User IDs [11, 13, 14, 15, 16, 17] can send an approval request to Super Admin / Branch Admin.
+     *    - All other users are disabled.
      */
-    public static function isCheckInAllowed(?string $timeString = null): array
+    public static function isCheckInAllowed(?string $timeString = null, ?int $userId = null): array
     {
         $now = now('Asia/Kolkata');
         if ($timeString) {
@@ -28,41 +42,56 @@ class AttendanceRuleService
             $checkTime = $now->format('H:i');
         }
 
-        // Window 1: Morning up to 10:30 AM
-        if ($checkTime <= '10:30') {
+        // Window 1: Morning up to 10:45 AM
+        if ($checkTime <= '10:45') {
             return [
                 'allowed' => true,
+                'can_request_approval' => false,
                 'window' => 'morning',
                 'current_time' => $checkTime,
-                'message' => 'Morning check-in window is open (closes at 10:30 AM).',
+                'message' => 'Morning check-in window is open (closes at 10:45 AM).',
             ];
         }
 
-        // Window 2: Afternoon 01:30 PM to 02:00 PM (13:30 to 14:00)
-        if ($checkTime >= '13:30' && $checkTime <= '14:00') {
+        // Window 2: Afternoon 01:30 PM to 02:15 PM (13:30 to 14:15)
+        if ($checkTime >= '13:30' && $checkTime <= '14:15') {
             return [
                 'allowed' => true,
+                'can_request_approval' => false,
                 'window' => 'afternoon',
                 'current_time' => $checkTime,
-                'message' => 'Afternoon check-in window is open (closes at 02:00 PM).',
+                'message' => 'Afternoon check-in window is open (closes at 02:15 PM).',
             ];
         }
 
-        // Check-in blocked outside windows
-        if ($checkTime > '10:30' && $checkTime < '13:30') {
+        // Outside direct windows: allow late check-in approval request ONLY for specific User IDs
+        if (self::canRequestLateCheckIn($userId)) {
             return [
                 'allowed' => false,
+                'can_request_approval' => true,
+                'window' => 'approval_required',
+                'current_time' => $checkTime,
+                'message' => 'Morning window (10:45 AM) has ended. Submit a late check-in request for Super Admin / Branch Admin approval.',
+            ];
+        }
+
+        // Check-in blocked for all other users
+        if ($checkTime > '10:45' && $checkTime < '13:30') {
+            return [
+                'allowed' => false,
+                'can_request_approval' => false,
                 'window' => 'closed',
                 'current_time' => $checkTime,
-                'message' => 'Check-in is currently closed. Morning window ended at 10:30 AM. Next check-in window opens at 01:30 PM (until 02:00 PM).',
+                'message' => 'Check-in is currently disabled. Morning window ended at 10:45 AM. Next check-in window opens at 01:30 PM (until 02:15 PM).',
             ];
         }
 
         return [
             'allowed' => false,
+            'can_request_approval' => false,
             'window' => 'closed',
             'current_time' => $checkTime,
-            'message' => 'Check-in is closed for today. Check-in was permitted up to 10:30 AM or between 01:30 PM and 02:00 PM.',
+            'message' => 'Check-in is closed for today. Check-in was permitted up to 10:45 AM or between 01:30 PM and 02:15 PM.',
         ];
     }
 

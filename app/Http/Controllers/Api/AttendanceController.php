@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Attendance;
+use App\Models\AttendanceCheckinRequest;
 use App\Models\Employee;
 use App\Services\AttendanceRuleService;
 use App\Services\AuditLogger;
@@ -156,5 +157,76 @@ class AttendanceController extends BaseApiController
         AuditLogger::log('bulk_update', 'attendances', 0, null, ['date' => $date, 'count' => count($saved)]);
 
         return $this->successResponse($saved, 'Bulk attendance saved successfully');
+    }
+
+    /**
+     * List pending late check-in requests (Super Admin sees all / filtered branch; Branch Admin sees own branch).
+     */
+    public function checkinRequests(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $branchId = ($user && ! $user->canSeeAllBranches())
+            ? $user->branchId()
+            : ($request->filled('branch_id') ? (int) $request->input('branch_id') : null);
+
+        $status = $request->input('status', AttendanceCheckinRequest::STATUS_PENDING);
+
+        $query = AttendanceCheckinRequest::with(['employee:id,name,employee_code,designation,branch_id', 'branch:id,name,location', 'reviewer:id,name'])
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->orderByDesc('date')
+            ->orderByDesc('requested_time');
+
+        return $this->successResponse($query->get(), 'Late check-in requests retrieved successfully');
+    }
+
+    /**
+     * Accept a late check-in request (Super Admin OR respective Branch Admin).
+     */
+    public function approveCheckinRequest(Request $request, AttendanceCheckinRequest $checkinRequest): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user->canSeeAllBranches() && (int) $checkinRequest->branch_id !== (int) $user->branchId()) {
+            return $this->errorResponse('You can only approve check-in requests for your own branch.', 403);
+        }
+
+        if (! $checkinRequest->isPending()) {
+            return $this->errorResponse('This check-in request has already been reviewed.', 422);
+        }
+
+        $attendance = $checkinRequest->approveBy($user, $request->input('review_remarks'));
+
+        AuditLogger::log('approve_late_checkin', 'attendance_checkin_requests', $checkinRequest->id, null, [
+            'employee_id' => $checkinRequest->employee_id,
+            'attendance_id' => $attendance->id,
+            'requested_time' => $checkinRequest->requested_time,
+            'channel' => 'api',
+        ]);
+
+        return $this->successResponse([
+            'checkin_request' => $checkinRequest->fresh(['employee', 'reviewer']),
+            'attendance' => $attendance,
+        ], 'Late check-in approved and attendance marked.');
+    }
+
+    /**
+     * Reject a late check-in request (Super Admin OR respective Branch Admin).
+     */
+    public function rejectCheckinRequest(Request $request, AttendanceCheckinRequest $checkinRequest): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user->canSeeAllBranches() && (int) $checkinRequest->branch_id !== (int) $user->branchId()) {
+            return $this->errorResponse('You can only reject check-in requests for your own branch.', 403);
+        }
+
+        if (! $checkinRequest->isPending()) {
+            return $this->errorResponse('This check-in request has already been reviewed.', 422);
+        }
+
+        $checkinRequest->rejectBy($user, $request->input('review_remarks'));
+
+        AuditLogger::log('reject_late_checkin', 'attendance_checkin_requests', $checkinRequest->id, null, ['channel' => 'api']);
+
+        return $this->successResponse($checkinRequest->fresh(['employee', 'reviewer']), 'Late check-in request rejected.');
     }
 }

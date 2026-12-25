@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Attendance;
+use App\Models\AttendanceCheckinRequest;
 use App\Models\Employee;
 use App\Models\Payslip;
 use App\Services\AttendanceRuleService;
@@ -54,15 +55,20 @@ class PortalController extends BaseApiController
             $leaveDays = $monthAttendances->where('status', 'Leave')->count();
         }
 
+        $todayCheckinRequest = $employee
+            ? AttendanceCheckinRequest::where('employee_id', $employee->id)->where('date', $today)->first()
+            : null;
+
         return $this->successResponse([
             'employee' => $employee ? $employee->load('branch') : null,
             'today_attendance' => $todayAttendance,
+            'today_checkin_request' => $todayCheckinRequest,
             'has_checked_in' => $todayAttendance && !empty($todayAttendance->check_in),
             'has_checked_out' => $todayAttendance && !empty($todayAttendance->check_out),
             'is_auto_checkout' => (bool) ($todayAttendance?->is_auto_checkout),
             'check_in_image_url' => $todayAttendance?->checkInImageUrl(),
             'check_out_image_url' => $todayAttendance?->checkOutImageUrl(),
-            'check_in_window' => AttendanceRuleService::isCheckInAllowed(),
+            'check_in_window' => AttendanceRuleService::isCheckInAllowed(null, $user?->id),
             'stats' => [
                 'month' => now('Asia/Kolkata')->format('F Y'),
                 'present_days' => $presentDays,
@@ -101,9 +107,66 @@ class PortalController extends BaseApiController
             ]);
         }
 
-        // Validate Check-In time windows (Up to 10:30 AM OR 01:30 PM - 02:00 PM)
-        $windowCheck = AttendanceRuleService::isCheckInAllowed($nowTime);
+        // Validate Check-In time windows (Up to 10:45 AM OR 01:30 PM - 02:15 PM)
+        $windowCheck = AttendanceRuleService::isCheckInAllowed($nowTime, $user->id);
         if (! $windowCheck['allowed']) {
+            if (! empty($windowCheck['can_request_approval'])) {
+                $existingRequest = AttendanceCheckinRequest::where('employee_id', $employee->id)
+                    ->where('date', $today)
+                    ->first();
+
+                if ($existingRequest && $existingRequest->isPending()) {
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'Your late check-in request is already pending Branch Admin / Super Admin approval.',
+                        'data' => [
+                            'requires_approval' => true,
+                            'checkin_request' => $existingRequest,
+                        ],
+                    ], 202);
+                }
+
+                $selfieInput = $request->file('selfie') ?? $request->file('image') ?? $request->input('selfie_data');
+                $selfiePath = AttendanceRuleService::storeSelfieImage($employee->id, 'in', $today, $selfieInput);
+                if (! $selfiePath) {
+                    return $this->errorResponse('Live selfie is required to send Late Check-In Request.', 422);
+                }
+
+                $checkinReq = AttendanceCheckinRequest::updateOrCreate(
+                    ['employee_id' => $employee->id, 'date' => $today],
+                    [
+                        'user_id' => $user->id,
+                        'branch_id' => $employee->branch_id,
+                        'requested_time' => $nowTime,
+                        'latitude' => $request->input('latitude'),
+                        'longitude' => $request->input('longitude'),
+                        'address' => $request->input('address'),
+                        'check_in_image' => $selfiePath,
+                        'notes' => $request->input('notes'),
+                        'status' => AttendanceCheckinRequest::STATUS_PENDING,
+                        'reviewed_by' => null,
+                        'reviewed_at' => null,
+                        'review_remarks' => null,
+                    ]
+                );
+
+                AuditLogger::log('late_checkin_request', 'attendance_checkin_requests', $checkinReq->id, null, [
+                    'employee' => $employee->name,
+                    'requested_time' => $nowTime,
+                    'branch_id' => $employee->branch_id,
+                    'channel' => 'api',
+                ]);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Late check-in request sent to Branch Admin & Super Admin. Attendance will be marked once accepted.',
+                    'data' => [
+                        'requires_approval' => true,
+                        'checkin_request' => $checkinReq->fresh(),
+                    ],
+                ], 202);
+            }
+
             return $this->errorResponse($windowCheck['message'], 422, [
                 'window' => $windowCheck['window'],
                 'current_time' => $windowCheck['current_time'],

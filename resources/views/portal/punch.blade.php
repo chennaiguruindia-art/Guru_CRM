@@ -99,7 +99,9 @@
                 @endif
 
                 @php
-                    $needsSelfie = (!$hasCheckedIn && ($checkInWindow['allowed'] ?? false)) || ($hasCheckedIn && !$hasCheckedOut);
+                    $canRequestLate = !empty($checkInWindow['can_request_approval']);
+                    $hasPendingReq = isset($todayCheckinRequest) && $todayCheckinRequest && $todayCheckinRequest->isPending();
+                    $needsSelfie = (!$hasCheckedIn && (($checkInWindow['allowed'] ?? false) || ($canRequestLate && !$hasPendingReq))) || ($hasCheckedIn && !$hasCheckedOut);
                 @endphp
 
                 @if($needsSelfie)
@@ -166,6 +168,29 @@
                                 <button type="submit" id="punchInSubmitBtn" class="btn btn-success btn-lg w-100 py-3 fw-bold fs-5 rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2" disabled title="Capture live selfie first">
                                     <i class="bi bi-box-arrow-in-right fs-4"></i>
                                     <span>CHECK IN NOW</span>
+                                </button>
+                            </form>
+                        @elseif($hasPendingReq)
+                            {{-- PENDING LATE CHECK-IN REQUEST --}}
+                            <div class="alert alert-warning border-warning-subtle rounded-3 text-center mb-0">
+                                <i class="bi bi-hourglass-split fs-4 text-warning-emphasis d-block mb-1"></i>
+                                <div class="fw-bold text-dark">Late Check-In Request Pending</div>
+                                <div class="small text-muted">
+                                    Requested at <strong>{{ \Carbon\Carbon::parse($todayCheckinRequest->requested_time, 'Asia/Kolkata')->format('h:i A') }}</strong>. Waiting for Branch Admin or Super Admin approval.
+                                </div>
+                            </div>
+                        @elseif($canRequestLate)
+                            {{-- SPECIAL USER: SEND APPROVAL REQUEST AFTER 10:45 AM --}}
+                            <form method="POST" action="{{ route('portal.punch_in') }}" id="punchInForm" enctype="multipart/form-data">
+                                @csrf
+                                <input type="hidden" name="latitude" class="geo-lat" value="{{ session('login_latitude') }}">
+                                <input type="hidden" name="longitude" class="geo-lng" value="{{ session('login_longitude') }}">
+                                <input type="hidden" name="address" class="geo-addr" value="{{ session('login_address') }}">
+                                <input type="hidden" name="selfie_data" class="selfie-data-input">
+
+                                <button type="submit" id="punchInSubmitBtn" class="btn btn-warning text-dark btn-lg w-100 py-3 fw-bold fs-6 rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2" disabled title="Capture live selfie first">
+                                    <i class="bi bi-send-check-fill fs-5"></i>
+                                    <span>REQUEST LATE CHECK-IN APPROVAL</span>
                                 </button>
                             </form>
                         @else

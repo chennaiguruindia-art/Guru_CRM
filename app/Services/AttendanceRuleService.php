@@ -187,12 +187,12 @@ class AttendanceRuleService
     }
 
     /**
-     * Auto check-out employees who haven't logged out by 7:00 PM (19:00 IST).
-     * If current time is past 19:00:
+     * Auto check-out employees who haven't logged out by 8:30 PM (20:30 IST).
+     * If current time is past 20:30:
      * - Automatically logs out / punches out the employee.
-     * - Check-out time is recorded as 07:00 PM (19:00:00).
+     * - Check-out time is recorded as 08:30 PM (20:30:00).
      * - Records is_auto_checkout = true.
-     * - Sets note: "Employee did not logout — System automatically logged out at 07:00 PM."
+     * - Sets note: "Employee did not logout — System automatically logged out at 08:30 PM."
      * - Calculates worked duration, status (Present/Half-Day/Absent) & permissions.
      * - Updates monthly attendance summary.
      */
@@ -218,16 +218,16 @@ class AttendanceRuleService
         foreach ($pending as $attendance) {
             $attDate = Carbon::parse($attendance->date)->toDateString();
 
-            // If it is today's attendance, only auto-logout if current time is 19:00 (7:00 PM) or later, unless forced
-            if ($attDate === $todayDate && !$force && $currentTime < '19:00') {
-                continue; // Still working hours; wait for employee to logout until 7:00 PM
+            // If it is today's attendance, only auto-logout if current time is 20:30 (8:30 PM) or later, unless forced
+            if ($attDate === $todayDate && !$force && $currentTime < '20:30') {
+                continue; // Still working hours; wait for employee to logout until 8:30 PM
             }
 
-            // Auto check out at 19:00:00 (7:00 PM)
-            $checkOutTime = '19:00:00';
+            // Auto check out at 20:30:00 (8:30 PM)
+            $checkOutTime = '20:30:00';
             $eval = self::evaluateCheckOut($attendance, $checkOutTime);
 
-            $autoNote = "Employee did not logout — System automatically logged out at 07:00 PM.";
+            $autoNote = "Employee did not logout — System automatically logged out at 08:30 PM.";
             $combinedNotes = $attendance->notes 
                 ? trim($attendance->notes . ' | ' . $autoNote) 
                 : $autoNote;
@@ -240,7 +240,7 @@ class AttendanceRuleService
                 'permission_reason' => $eval['permission_reason'],
                 'is_auto_checkout' => true,
                 'auto_checkout_at' => $now,
-                'check_out_address' => $attendance->check_out_address ?: 'Auto Logged Out (System at 07:00 PM)',
+                'check_out_address' => $attendance->check_out_address ?: 'Auto Logged Out (System at 08:30 PM)',
                 'notes' => $combinedNotes,
             ]);
 

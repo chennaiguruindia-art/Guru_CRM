@@ -435,7 +435,7 @@
                             'is_auto_checkout' => (bool) ($att?->is_auto_checkout),
                             'check_out_lat' => $att?->check_out_latitude,
                             'check_out_lng' => $att?->check_out_longitude,
-                            'check_out_address' => ($att?->is_auto_checkout ? 'Employee did not logout — System auto logged out at 07:00 PM' : ($att?->check_out_address ?: 'GPS location recorded')),
+                            'check_out_address' => ($att?->is_auto_checkout ? 'Employee did not logout — System auto logged out at 08:30 PM' : ($att?->check_out_address ?: 'GPS location recorded')),
                             'check_out_map' => $att?->checkOutMapUrl(),
                             'check_out_image' => $att?->checkOutImageUrl(),
                             'is_selfie_expired' => $att && \Carbon\Carbon::parse($att->date)->lt(now('Asia/Kolkata')->subDays(45)),
@@ -514,7 +514,7 @@
                                 <div class="d-flex align-items-center gap-1">
                                     <span class="fw-semibold text-dark">{{ \Carbon\Carbon::parse($att->check_out)->format('H:i') }}</span>
                                     @if($att->is_auto_checkout)
-                                        <span class="badge bg-warning text-dark px-1 py-0 border" style="font-size: 0.68rem;" title="Employee did not logout — System auto logged out at 07:00 PM">
+                                        <span class="badge bg-warning text-dark px-1 py-0 border" style="font-size: 0.68rem;" title="Employee did not logout — System auto logged out at 08:30 PM">
                                             <i class="bi bi-clock-history me-1"></i>Auto
                                         </span>
                                     @elseif($att->check_out_latitude)
@@ -922,7 +922,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 outTimeEl.textContent = data.check_out;
                 outTimeEl.className = 'fs-5 fw-bold text-primary';
                 if (data.is_auto_checkout) {
-                    outBadgeEl.textContent = 'Auto Logged Out (07:00 PM)';
+                    outBadgeEl.textContent = 'Auto Logged Out (08:30 PM)';
                     outBadgeEl.className = 'badge bg-warning text-dark';
                 } else {
                     outBadgeEl.textContent = 'Checked Out';

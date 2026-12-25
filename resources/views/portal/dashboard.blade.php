@@ -286,7 +286,7 @@
                             <h5 class="fw-bold text-dark mb-1">Auto Logged Out</h5>
                             <div class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2 text-wrap mb-2">
                                 <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>
-                                Employee did not logout — System auto logged out at 07:00 PM
+                                Employee did not logout — System auto logged out at 08:30 PM
                             </div>
                             <div class="d-flex justify-content-center gap-3 my-2 small">
                                 <div class="p-2 px-3 bg-light rounded border">
@@ -373,7 +373,7 @@
                                     @if($att->check_out)
                                         <span>{{ \Carbon\Carbon::parse($att->check_out)->format('h:i A') }}</span>
                                         @if($att->is_auto_checkout)
-                                            <span class="badge bg-warning text-dark border ms-1" style="font-size: 0.65rem;" title="Employee did not logout — Auto logged out at 07:00 PM">
+                                            <span class="badge bg-warning text-dark border ms-1" style="font-size: 0.65rem;" title="Employee did not logout — Auto logged out at 08:30 PM">
                                                 Auto
                                             </span>
                                         @endif

@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Services\FcmService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class AttendanceCheckinRequest extends Model
 {
@@ -77,7 +79,7 @@ class AttendanceCheckinRequest extends Model
      */
     public function approveBy(User $reviewer, ?string $remarks = null): Attendance
     {
-        return DB::transaction(function () use ($reviewer, $remarks) {
+        $attendance = DB::transaction(function () use ($reviewer, $remarks) {
             $dateString = \Carbon\Carbon::parse($this->date)->toDateString();
 
             $attendance = Attendance::updateOrCreate(
@@ -114,6 +116,10 @@ class AttendanceCheckinRequest extends Model
 
             return $attendance;
         });
+
+        $this->notifyEmployeeDecision('approved', $reviewer, $remarks);
+
+        return $attendance;
     }
 
     public function rejectBy(User $reviewer, ?string $remarks = null): void
@@ -124,5 +130,54 @@ class AttendanceCheckinRequest extends Model
             'reviewed_at' => now(),
             'review_remarks' => $remarks,
         ]);
+
+        $this->notifyEmployeeDecision('rejected', $reviewer, $remarks);
+    }
+
+    /**
+     * Send FCM push notification to the employee when their late check-in request is accepted or rejected.
+     */
+    protected function notifyEmployeeDecision(string $decision, User $reviewer, ?string $remarks = null): void
+    {
+        try {
+            $targetUserId = $this->user_id ?: $this->employee?->user_id;
+            if (! $targetUserId) {
+                return;
+            }
+
+            $fcm = app(FcmService::class);
+            if (! $fcm->isConfigured()) {
+                return;
+            }
+
+            $dateCarbon = \Carbon\Carbon::parse($this->date, 'Asia/Kolkata');
+            $formattedDate = $dateCarbon->format('d M Y');
+            $dateString = $dateCarbon->toDateString();
+
+            if ($decision === 'approved') {
+                $title = 'Late Check-In Approved ✅';
+                $body = "Your late check-in request for {$formattedDate} ({$this->requested_time}) was approved by {$reviewer->name}.";
+                $type = 'late_checkin_approved';
+            } else {
+                $title = 'Late Check-In Rejected ❌';
+                $body = "Your late check-in request for {$formattedDate} was rejected by {$reviewer->name}.";
+                $type = 'late_checkin_rejected';
+            }
+
+            if ($remarks && trim($remarks) !== '') {
+                $body .= ' Remarks: ' . trim($remarks);
+            }
+
+            $fcm->sendToUser((int) $targetUserId, $title, $body, [
+                'type' => $type,
+                'request_id' => (string) $this->id,
+                'date' => $dateString,
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Late check-in decision FCM notification failed: ' . $e->getMessage(), [
+                'request_id' => $this->id,
+                'decision' => $decision,
+            ]);
+        }
     }
 }

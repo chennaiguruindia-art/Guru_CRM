@@ -772,6 +772,13 @@
 
         confirmBtn.addEventListener('click', function () {
             if (!quickSelfieData || !quickTargetFormId || !quickTargetInputId) return;
+            const form = document.getElementById(quickTargetFormId);
+            const latInput = form?.querySelector('input[name="latitude"]');
+            const lngInput = form?.querySelector('input[name="longitude"]');
+            if (!latInput?.value || !lngInput?.value) {
+                alert('Live GPS location is required to Punch In / Out. Please allow Location access in your browser and try again.');
+                return;
+            }
             document.getElementById(quickTargetInputId).value = quickSelfieData;
             stopQuickCamera();
             document.getElementById(quickTargetFormId).submit();

@@ -365,10 +365,12 @@
 
                 if (statusBadge) statusBadge.className = 'badge bg-success-subtle text-success border border-success-subtle px-3 py-2';
                 if (statusText) statusText.innerHTML = `<i class="bi bi-geo-alt-fill text-danger me-1"></i> Live GPS: <strong>${displayAddr}</strong>`;
+                if (typeof window.syncPunchSubmitState === 'function') window.syncPunchSubmitState();
             },
             function (err) {
-                if (statusBadge) statusBadge.className = 'badge bg-light text-muted border px-3 py-2';
-                if (statusText) statusText.textContent = 'GPS permission optional: Click Allow if prompted';
+                if (statusBadge) statusBadge.className = 'badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2';
+                if (statusText) statusText.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>GPS location required! Allow Location permission &amp; refresh.';
+                if (typeof window.syncPunchSubmitState === 'function') window.syncPunchSubmitState();
             },
             geoOptions
         );
@@ -451,6 +453,14 @@
                 .catch(() => enableFallback());
         }
 
+        window.syncPunchSubmitState = function () {
+            const lat = document.querySelector('.geo-lat')?.value?.trim();
+            const lng = document.querySelector('.geo-lng')?.value?.trim();
+            const selfie = document.querySelector('.selfie-data-input')?.value?.trim();
+            const ready = Boolean(lat && lng && selfie);
+            submitBtns.forEach(btn => btn.disabled = !ready);
+        };
+
         function setSelfieReady(dataUrl) {
             stopCamera(); // Immediately turn off camera once selfie is captured
             document.querySelectorAll('.selfie-data-input').forEach(el => el.value = dataUrl);
@@ -465,7 +475,7 @@
             retakeBtn.classList.remove('d-none');
             statusBadge.className = 'badge bg-success-subtle text-success border border-success-subtle';
             statusBadge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Selfie Ready';
-            submitBtns.forEach(btn => btn.disabled = false);
+            window.syncPunchSubmitState();
         }
 
         enableBtn.addEventListener('click', startCamera);

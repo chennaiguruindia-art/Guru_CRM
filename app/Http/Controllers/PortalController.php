@@ -201,6 +201,10 @@ class PortalController extends Controller
                     return back()->with('info', 'Your late check-in request (submitted at ' . Carbon::parse($existingRequest->requested_time, 'Asia/Kolkata')->format('h:i A') . ') is already waiting for Branch Admin / Super Admin approval.');
                 }
 
+                if (! $this->hasValidCoordinates($request)) {
+                    return back()->with('error', 'Live GPS location is required to send Late Check-In Request. Please allow Location access and try again.');
+                }
+
                 $selfieInput = $request->file('selfie') ?? $request->input('selfie_data');
                 if (! $selfieInput) {
                     return back()->with('error', 'Live selfie is required to send Late Check-In Request.');
@@ -238,6 +242,11 @@ class PortalController extends Controller
             }
 
             return back()->with('error', $windowCheck['message']);
+        }
+
+        // Require live GPS coordinates
+        if (! $this->hasValidCoordinates($request)) {
+            return back()->with('error', 'Live GPS location is required to Punch In. Please enable Location permission and try again.');
         }
 
         // Capture & store mandatory live selfie
@@ -305,6 +314,11 @@ class PortalController extends Controller
             return back()->with('error', $outWindow['message']);
         }
 
+        // Require live GPS coordinates
+        if (! $this->hasValidCoordinates($request)) {
+            return back()->with('error', 'Live GPS location is required to Punch Out. Please enable Location permission and try again.');
+        }
+
         // Capture & store mandatory live selfie
         $selfieInput = $request->file('selfie') ?? $request->input('selfie_data');
         if (! $selfieInput) {
@@ -359,6 +373,18 @@ class PortalController extends Controller
         }
 
         return back()->with('success', $feedbackMsg);
+    }
+
+    private function hasValidCoordinates(Request $request): bool
+    {
+        $lat = $request->input('latitude');
+        $lng = $request->input('longitude');
+
+        if (! is_numeric($lat) || ! is_numeric($lng)) {
+            return false;
+        }
+
+        return ((float) $lat !== 0.0 || (float) $lng !== 0.0);
     }
 
     /**

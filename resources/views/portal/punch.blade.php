@@ -101,7 +101,8 @@
                 @php
                     $canRequestLate = !empty($checkInWindow['can_request_approval']);
                     $hasPendingReq = isset($todayCheckinRequest) && $todayCheckinRequest && $todayCheckinRequest->isPending();
-                    $needsSelfie = (!$hasCheckedIn && (($checkInWindow['allowed'] ?? false) || ($canRequestLate && !$hasPendingReq))) || ($hasCheckedIn && !$hasCheckedOut);
+                    $canCheckOutNow = ($checkOutWindow['allowed'] ?? true);
+                    $needsSelfie = (!$hasCheckedIn && (($checkInWindow['allowed'] ?? false) || ($canRequestLate && !$hasPendingReq))) || ($hasCheckedIn && !$hasCheckedOut && $canCheckOutNow);
                 @endphp
 
                 @if($needsSelfie)
@@ -228,19 +229,26 @@
                                 Working Duration: <strong>{{ $elapsedH }}h {{ $elapsedM }}m</strong>
                             </span>
                         </div>
-                        {{-- ENABLED (Ready for checkout) --}}
-                        <form method="POST" action="{{ route('portal.punch_out') }}" id="punchOutForm" enctype="multipart/form-data">
-                            @csrf
-                            <input type="hidden" name="latitude" class="geo-lat" value="{{ session('login_latitude') }}">
-                            <input type="hidden" name="longitude" class="geo-lng" value="{{ session('login_longitude') }}">
-                            <input type="hidden" name="address" class="geo-addr" value="{{ session('login_address') }}">
-                            <input type="hidden" name="selfie_data" class="selfie-data-input">
+                        @if($checkOutWindow['allowed'] ?? true)
+                            {{-- ENABLED (Ready for checkout) --}}
+                            <form method="POST" action="{{ route('portal.punch_out') }}" id="punchOutForm" enctype="multipart/form-data">
+                                @csrf
+                                <input type="hidden" name="latitude" class="geo-lat" value="{{ session('login_latitude') }}">
+                                <input type="hidden" name="longitude" class="geo-lng" value="{{ session('login_longitude') }}">
+                                <input type="hidden" name="address" class="geo-addr" value="{{ session('login_address') }}">
+                                <input type="hidden" name="selfie_data" class="selfie-data-input">
 
-                            <button type="submit" id="punchOutSubmitBtn" class="btn btn-warning text-dark btn-lg w-100 py-3 fw-bold fs-5 rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2" style="background: linear-gradient(135deg, #ffc107 0%, #fd7e14 100%); border: none;" disabled title="Capture live selfie first">
-                                <i class="bi bi-box-arrow-right fs-4 text-dark"></i>
-                                <span>CHECK OUT (End Day)</span>
+                                <button type="submit" id="punchOutSubmitBtn" class="btn btn-warning text-dark btn-lg w-100 py-3 fw-bold fs-5 rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2" style="background: linear-gradient(135deg, #ffc107 0%, #fd7e14 100%); border: none;" disabled title="Capture live selfie first">
+                                    <i class="bi bi-box-arrow-right fs-4 text-dark"></i>
+                                    <span>CHECK OUT (End Day)</span>
+                                </button>
+                            </form>
+                        @else
+                            <button type="button" class="btn btn-secondary btn-lg w-100 py-3 fw-bold rounded-3 opacity-75 d-flex align-items-center justify-content-center gap-2" disabled title="{{ $checkOutWindow['message'] ?? 'Closed after 08:30 PM' }}">
+                                <i class="bi bi-lock-fill fs-4"></i>
+                                <span>CHECK OUT DISABLED (Closed after 08:30 PM)</span>
                             </button>
-                        </form>
+                        @endif
                     @else
                         {{-- DISABLED (Already Checked Out) --}}
                         @if($todayAttendance && $todayAttendance->is_auto_checkout)

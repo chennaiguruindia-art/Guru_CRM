@@ -69,6 +69,7 @@ class PortalController extends BaseApiController
             'check_in_image_url' => $todayAttendance?->checkInImageUrl(),
             'check_out_image_url' => $todayAttendance?->checkOutImageUrl(),
             'check_in_window' => AttendanceRuleService::isCheckInAllowed(null, $user?->id),
+            'check_out_window' => AttendanceRuleService::isCheckOutAllowed(),
             'stats' => [
                 'month' => now('Asia/Kolkata')->format('F Y'),
                 'present_days' => $presentDays,
@@ -239,6 +240,14 @@ class PortalController extends BaseApiController
         if ($attendance->check_out) {
             return $this->errorResponse('You have already punched out today at ' . Carbon::parse($attendance->check_out, 'Asia/Kolkata')->format('h:i A'), 422, [
                 'attendance' => $attendance,
+            ]);
+        }
+
+        $outWindow = AttendanceRuleService::isCheckOutAllowed($nowTime);
+        if (! $outWindow['allowed']) {
+            return $this->errorResponse($outWindow['message'], 422, [
+                'window' => 'closed',
+                'current_time' => $outWindow['current_time'],
             ]);
         }
 

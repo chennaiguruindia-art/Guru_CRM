@@ -53,6 +53,7 @@ class PortalController extends Controller
         }
 
         $checkInWindow = AttendanceRuleService::isCheckInAllowed(null, $user?->id);
+        $checkOutWindow = AttendanceRuleService::isCheckOutAllowed();
 
         return view('portal.punch', compact(
             'employee',
@@ -60,6 +61,7 @@ class PortalController extends Controller
             'hasCheckedIn',
             'hasCheckedOut',
             'checkInWindow',
+            'checkOutWindow',
             'todayCheckinRequest'
         ));
     }
@@ -143,6 +145,7 @@ class PortalController extends Controller
         }
 
         $checkInWindow = AttendanceRuleService::isCheckInAllowed(null, $user?->id);
+        $checkOutWindow = AttendanceRuleService::isCheckOutAllowed();
 
         return view('portal.dashboard', compact(
             'employee',
@@ -157,6 +160,7 @@ class PortalController extends Controller
             'currentPayslip',
             'profileCompletion',
             'checkInWindow',
+            'checkOutWindow',
             'todayCheckinRequest'
         ));
     }
@@ -294,6 +298,11 @@ class PortalController extends Controller
 
         if (! $attendance || ! $attendance->check_in) {
             return back()->with('error', 'You must punch in first before punching out.');
+        }
+
+        $outWindow = AttendanceRuleService::isCheckOutAllowed($nowTime);
+        if (! $outWindow['allowed']) {
+            return back()->with('error', $outWindow['message']);
         }
 
         // Capture & store mandatory live selfie

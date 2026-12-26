@@ -22,12 +22,11 @@ class AttendanceRuleService
 
     /**
      * Check if Check-In is permitted at the specified time.
-     * Allowed:
-     * 1. Morning: Up to 10:45 AM
-     * 2. Afternoon: 01:30 PM (13:30) to 02:15 PM (14:15)
-     * 3. After 10:45 AM (outside afternoon window):
-     *    - Listed User IDs [11, 13, 14, 15, 16, 17] can send an approval request to Super Admin / Branch Admin.
-     *    - All other users are disabled.
+     * - Outside 07:00 AM - 08:30 PM: Disabled for everyone (re-opens at 07:00 AM).
+     * - Inside 07:00 AM - 08:30 PM:
+     *   - Special 6 User IDs [11, 13, 14, 15, 16, 17]: direct up to 10:45 AM (or 01:30-02:15 PM),
+     *     approval request required after 10:45 AM.
+     *   - Remaining employees: always open from 07:00 AM to 08:30 PM.
      */
     public static function isCheckInAllowed(?string $timeString = null, ?int $userId = null): array
     {
@@ -42,30 +41,39 @@ class AttendanceRuleService
             $checkTime = $now->format('H:i');
         }
 
-        // Window 1: Morning up to 10:45 AM
-        if ($checkTime <= '10:45') {
+        // Night lock: 08:30 PM (20:30) to 07:00 AM next day -> closed for everyone
+        if ($checkTime < '07:00' || $checkTime > '20:30') {
             return [
-                'allowed' => true,
+                'allowed' => false,
                 'can_request_approval' => false,
-                'window' => 'morning',
+                'window' => 'closed',
                 'current_time' => $checkTime,
-                'message' => 'Morning check-in window is open (closes at 10:45 AM).',
+                'message' => 'Punch-in is closed after 08:30 PM. It will re-open tomorrow at 07:00 AM.',
             ];
         }
 
-        // Window 2: Afternoon 01:30 PM to 02:15 PM (13:30 to 14:15)
-        if ($checkTime >= '13:30' && $checkTime <= '14:15') {
-            return [
-                'allowed' => true,
-                'can_request_approval' => false,
-                'window' => 'afternoon',
-                'current_time' => $checkTime,
-                'message' => 'Afternoon check-in window is open (closes at 02:15 PM).',
-            ];
-        }
-
-        // Outside direct windows: allow late check-in approval request ONLY for specific User IDs
+        // Special 6 users keep late check-in approval after 10:45 AM (outside 01:30-02:15 PM)
         if (self::canRequestLateCheckIn($userId)) {
+            if ($checkTime <= '10:45') {
+                return [
+                    'allowed' => true,
+                    'can_request_approval' => false,
+                    'window' => 'morning',
+                    'current_time' => $checkTime,
+                    'message' => 'Morning check-in window is open (closes at 10:45 AM).',
+                ];
+            }
+
+            if ($checkTime >= '13:30' && $checkTime <= '14:15') {
+                return [
+                    'allowed' => true,
+                    'can_request_approval' => false,
+                    'window' => 'afternoon',
+                    'current_time' => $checkTime,
+                    'message' => 'Afternoon check-in window is open (closes at 02:15 PM).',
+                ];
+            }
+
             return [
                 'allowed' => false,
                 'can_request_approval' => true,
@@ -75,23 +83,44 @@ class AttendanceRuleService
             ];
         }
 
-        // Check-in blocked for all other users
-        if ($checkTime > '10:45' && $checkTime < '13:30') {
+        // Remaining employees: always open between 07:00 AM and 08:30 PM
+        return [
+            'allowed' => true,
+            'can_request_approval' => false,
+            'window' => 'open',
+            'current_time' => $checkTime,
+            'message' => 'Check-in is open (07:00 AM to 08:30 PM).',
+        ];
+    }
+
+    /**
+     * Check if Check-Out is permitted at the specified time (07:00 AM to 08:30 PM IST).
+     */
+    public static function isCheckOutAllowed(?string $timeString = null): array
+    {
+        $now = now('Asia/Kolkata');
+        if ($timeString) {
+            try {
+                $checkTime = Carbon::parse($timeString, 'Asia/Kolkata')->format('H:i');
+            } catch (\Throwable $e) {
+                $checkTime = $now->format('H:i');
+            }
+        } else {
+            $checkTime = $now->format('H:i');
+        }
+
+        if ($checkTime >= '07:00' && $checkTime <= '20:30') {
             return [
-                'allowed' => false,
-                'can_request_approval' => false,
-                'window' => 'closed',
+                'allowed' => true,
                 'current_time' => $checkTime,
-                'message' => 'Check-in is currently disabled. Morning window ended at 10:45 AM. Next check-in window opens at 01:30 PM (until 02:15 PM).',
+                'message' => 'Check-out is open until 08:30 PM.',
             ];
         }
 
         return [
             'allowed' => false,
-            'can_request_approval' => false,
-            'window' => 'closed',
             'current_time' => $checkTime,
-            'message' => 'Check-in is closed for today. Check-in was permitted up to 10:45 AM or between 01:30 PM and 02:15 PM.',
+            'message' => 'Punch-out is closed after 08:30 PM. Attendance portal re-opens at 07:00 AM.',
         ];
     }
 

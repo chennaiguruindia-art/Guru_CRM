@@ -266,15 +266,21 @@
                             </span>
                         </div>
 
-                        <form method="POST" action="{{ route('portal.punch_out') }}" id="quickPunchOutForm">
-                            @csrf
-                            <input type="hidden" name="latitude" id="quickOutLat">
-                            <input type="hidden" name="longitude" id="quickOutLng">
-                            <input type="hidden" name="selfie_data" id="quickOutSelfie">
-                            <button type="button" onclick="openQuickSelfieModal('quickPunchOutForm', 'quickOutSelfie', 'Punch Out (End Day)')" class="btn punch-btn-out btn-lg px-4 py-2 rounded-pill fw-semibold shadow-sm">
-                                <i class="bi bi-camera-fill me-2"></i>Punch Out (End Day)
+                        @if($checkOutWindow['allowed'] ?? true)
+                            <form method="POST" action="{{ route('portal.punch_out') }}" id="quickPunchOutForm">
+                                @csrf
+                                <input type="hidden" name="latitude" id="quickOutLat">
+                                <input type="hidden" name="longitude" id="quickOutLng">
+                                <input type="hidden" name="selfie_data" id="quickOutSelfie">
+                                <button type="button" onclick="openQuickSelfieModal('quickPunchOutForm', 'quickOutSelfie', 'Punch Out (End Day)')" class="btn punch-btn-out btn-lg px-4 py-2 rounded-pill fw-semibold shadow-sm">
+                                    <i class="bi bi-camera-fill me-2"></i>Punch Out (End Day)
+                                </button>
+                            </form>
+                        @else
+                            <button type="button" class="btn btn-secondary btn-lg px-4 py-2 rounded-pill fw-semibold shadow-sm" disabled style="opacity: 0.7; cursor: not-allowed;">
+                                <i class="bi bi-lock-fill me-2"></i>Punch Out Closed (Opens 07:00 AM)
                             </button>
-                        </form>
+                        @endif
                     </div>
                 @else
                     {{-- Punched out for the day --}}

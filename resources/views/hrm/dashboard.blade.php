@@ -437,11 +437,13 @@
                                 'check_in_lat' => $att->check_in_latitude,
                                 'check_in_lng' => $att->check_in_longitude,
                                 'check_in_map' => $att->checkInMapUrl(),
+                                'check_in_image' => $att->checkInImageUrl(),
                                 'check_out' => $att->check_out ? \Carbon\Carbon::parse($att->check_out)->format('h:i:s A') : null,
                                 'check_out_address' => $att->check_out_address ?: 'GPS location recorded',
                                 'check_out_lat' => $att->check_out_latitude,
                                 'check_out_lng' => $att->check_out_longitude,
                                 'check_out_map' => $att->checkOutMapUrl(),
+                                'check_out_image' => $att->checkOutImageUrl(),
                             ];
                         @endphp
                         <tr style="border-bottom: 1px solid #f1f5f9;">
@@ -709,6 +711,13 @@
                                 </div>
                             </div>
 
+                            <div class="mb-3 d-none" id="modalInPhotoContainer">
+                                <label class="small text-muted d-block mb-1"><i class="bi bi-camera-fill text-success me-1"></i>Check-In Selfie</label>
+                                <a href="#" target="_blank" id="modalInPhotoLink" title="Open full photo">
+                                    <img id="modalInPhoto" src="" alt="Check-In Selfie" class="img-fluid rounded-3 border shadow-xs w-100" style="max-height: 180px; object-fit: cover;">
+                                </a>
+                            </div>
+
                             <div class="mt-auto pt-2" id="modalInMapBtnContainer">
                                 <a href="#" target="_blank" id="modalInMapBtn" class="btn btn-outline-success btn-sm w-100 rounded-pill">
                                     <i class="bi bi-map-fill me-1"></i>View on Google Maps
@@ -747,6 +756,13 @@
                                 <div class="small text-secondary font-monospace" id="modalOutCoords">
                                     Lat: -- | Lng: --
                                 </div>
+                            </div>
+
+                            <div class="mb-3 d-none" id="modalOutPhotoContainer">
+                                <label class="small text-muted d-block mb-1"><i class="bi bi-camera-fill text-primary me-1"></i>Check-Out Selfie</label>
+                                <a href="#" target="_blank" id="modalOutPhotoLink" title="Open full photo">
+                                    <img id="modalOutPhoto" src="" alt="Check-Out Selfie" class="img-fluid rounded-3 border shadow-xs w-100" style="max-height: 180px; object-fit: cover;">
+                                </a>
                             </div>
 
                             <div class="mt-auto pt-2" id="modalOutMapBtnContainer">
@@ -863,6 +879,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const inCoordsEl = document.getElementById('modalInCoords');
             const inMapBtn = document.getElementById('modalInMapBtn');
             const inMapContainer = document.getElementById('modalInMapBtnContainer');
+            const inPhotoContainer = document.getElementById('modalInPhotoContainer');
+            const inPhotoImg = document.getElementById('modalInPhoto');
+            const inPhotoLink = document.getElementById('modalInPhotoLink');
 
             if (data.check_in) {
                 inTimeEl.textContent = data.check_in;
@@ -879,6 +898,14 @@ document.addEventListener('DOMContentLoaded', function () {
                     inCoordsEl.textContent = 'No GPS coordinates recorded';
                     inMapContainer.style.display = 'none';
                 }
+
+                if (data.check_in_image && inPhotoContainer && inPhotoImg && inPhotoLink) {
+                    inPhotoImg.src = data.check_in_image;
+                    inPhotoLink.href = data.check_in_image;
+                    inPhotoContainer.classList.remove('d-none');
+                } else if (inPhotoContainer) {
+                    inPhotoContainer.classList.add('d-none');
+                }
             } else {
                 inTimeEl.textContent = 'Not Checked In';
                 inTimeEl.className = 'fs-5 fw-bold text-muted';
@@ -887,6 +914,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 inAddrEl.textContent = 'No punch recorded today';
                 inCoordsEl.textContent = 'Lat: -- | Lng: --';
                 inMapContainer.style.display = 'none';
+                if (inPhotoContainer) inPhotoContainer.classList.add('d-none');
             }
 
             // Out Punch
@@ -896,6 +924,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const outCoordsEl = document.getElementById('modalOutCoords');
             const outMapBtn = document.getElementById('modalOutMapBtn');
             const outMapContainer = document.getElementById('modalOutMapBtnContainer');
+            const outPhotoContainer = document.getElementById('modalOutPhotoContainer');
+            const outPhotoImg = document.getElementById('modalOutPhoto');
+            const outPhotoLink = document.getElementById('modalOutPhotoLink');
 
             if (data.check_out) {
                 outTimeEl.textContent = data.check_out;
@@ -912,12 +943,21 @@ document.addEventListener('DOMContentLoaded', function () {
                     outCoordsEl.textContent = 'No GPS coordinates recorded';
                     outMapContainer.style.display = 'none';
                 }
+
+                if (data.check_out_image && outPhotoContainer && outPhotoImg && outPhotoLink) {
+                    outPhotoImg.src = data.check_out_image;
+                    outPhotoLink.href = data.check_out_image;
+                    outPhotoContainer.classList.remove('d-none');
+                } else if (outPhotoContainer) {
+                    outPhotoContainer.classList.add('d-none');
+                }
             } else {
                 outTimeEl.textContent = 'Not Checked Out';
                 outTimeEl.className = 'fs-5 fw-bold text-muted';
                 outBadgeEl.textContent = 'Active / On-Duty';
                 outBadgeEl.className = 'badge bg-light text-dark border';
                 outAddrEl.textContent = 'Punch out not registered yet';
+                if (outPhotoContainer) outPhotoContainer.classList.add('d-none');
                 outCoordsEl.textContent = 'Lat: -- | Lng: --';
                 outMapContainer.style.display = 'none';
             }

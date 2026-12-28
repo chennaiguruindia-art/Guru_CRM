@@ -202,6 +202,7 @@
                                 @csrf
                                 <input type="hidden" name="latitude" id="quickInLat">
                                 <input type="hidden" name="longitude" id="quickInLng">
+                                <input type="hidden" name="address" id="quickInAddr">
                                 <input type="hidden" name="selfie_data" id="quickInSelfie">
                                 <button type="button" onclick="openQuickSelfieModal('quickPunchInForm', 'quickInSelfie', 'Punch In Now')" class="btn punch-btn-in btn-lg px-4 py-2 rounded-pill fw-semibold shadow-sm">
                                     <i class="bi bi-camera-fill me-2"></i>Punch In Now
@@ -227,6 +228,7 @@
                                     @csrf
                                     <input type="hidden" name="latitude" id="quickInLat">
                                     <input type="hidden" name="longitude" id="quickInLng">
+                                    <input type="hidden" name="address" id="quickInAddr">
                                     <input type="hidden" name="selfie_data" id="quickInSelfie">
                                     <button type="button" onclick="openQuickSelfieModal('quickPunchInForm', 'quickInSelfie', 'Request Late Check-In')" class="btn btn-warning text-dark btn-lg px-4 py-2 rounded-pill fw-semibold shadow-sm">
                                         <i class="bi bi-camera-fill me-2"></i>Request Late Check-In
@@ -271,6 +273,7 @@
                                 @csrf
                                 <input type="hidden" name="latitude" id="quickOutLat">
                                 <input type="hidden" name="longitude" id="quickOutLng">
+                                <input type="hidden" name="address" id="quickOutAddr">
                                 <input type="hidden" name="selfie_data" id="quickOutSelfie">
                                 <button type="button" onclick="openQuickSelfieModal('quickPunchOutForm', 'quickOutSelfie', 'Punch Out (End Day)')" class="btn punch-btn-out btn-lg px-4 py-2 rounded-pill fw-semibold shadow-sm">
                                     <i class="bi bi-camera-fill me-2"></i>Punch Out (End Day)
@@ -628,22 +631,23 @@
     setInterval(updateLiveClock, 1000);
     updateLiveClock();
 
-    if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(function(pos) {
-            const inLat = document.getElementById('quickInLat');
-            const inLng = document.getElementById('quickInLng');
-            const outLat = document.getElementById('quickOutLat');
-            const outLng = document.getElementById('quickOutLng');
-            if (inLat && inLng) {
-                inLat.value = pos.coords.latitude;
-                inLng.value = pos.coords.longitude;
-            }
-            if (outLat && outLng) {
-                outLat.value = pos.coords.latitude;
-                outLng.value = pos.coords.longitude;
-            }
-        }, function(err) {
-            console.log('Location:', err.message);
+    if (typeof window.fetchAccurateGeoLocation === 'function') {
+        window.fetchAccurateGeoLocation({
+            onLocation: function ({ lat, lng, address }) {
+                const inLat = document.getElementById('quickInLat');
+                const inLng = document.getElementById('quickInLng');
+                const inAddr = document.getElementById('quickInAddr');
+                const outLat = document.getElementById('quickOutLat');
+                const outLng = document.getElementById('quickOutLng');
+                const outAddr = document.getElementById('quickOutAddr');
+                if (inLat && inLng) { inLat.value = lat; inLng.value = lng; }
+                if (inAddr) inAddr.value = address;
+                if (outLat && outLng) { outLat.value = lat; outLng.value = lng; }
+                if (outAddr) outAddr.value = address;
+            },
+            onError: function (err) {
+                console.log('Location:', err.message);
+            },
         });
     }
 

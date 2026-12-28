@@ -314,66 +314,33 @@
     setInterval(updateClock, 1000);
     updateClock();
 
-    // 2. High-Accuracy Live Geolocation (100% Free - No API Key needed)
+    // 2. High-Accuracy Live Geolocation (Shared helper with English zoom=18 reverse geocoding)
     (function () {
         const statusBadge = document.getElementById('gpsStatusBadge');
         const statusText = document.getElementById('gpsStatusText');
 
-        if (!navigator.geolocation) {
+        if (typeof window.fetchAccurateGeoLocation !== 'function') {
             if (statusBadge) statusBadge.className = 'badge bg-warning-subtle text-warning border px-3 py-2';
             if (statusText) statusText.textContent = 'Geolocation not supported by this browser';
             return;
         }
 
-        const geoOptions = {
-            enableHighAccuracy: true,
-            timeout: 10000,
-            maximumAge: 0
-        };
-
-        navigator.geolocation.getCurrentPosition(
-            async function (pos) {
-                const lat = pos.coords.latitude;
-                const lng = pos.coords.longitude;
-                const accuracy = Math.round(pos.coords.accuracy);
-
-                // Populate hidden inputs in both forms
+        window.fetchAccurateGeoLocation({
+            onLocation: function ({ lat, lng, address }) {
                 document.querySelectorAll('.geo-lat').forEach(el => el.value = lat);
                 document.querySelectorAll('.geo-lng').forEach(el => el.value = lng);
-
-                let displayAddr = `GPS Pin: ${lat.toFixed(4)}, ${lng.toFixed(4)} (±${accuracy}m)`;
-
-                // Free Reverse Geocoding via OpenStreetMap Nominatim
-                try {
-                    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`, {
-                        headers: { 'Accept': 'application/json' }
-                    });
-                    if (res.ok) {
-                        const data = await res.json();
-                        if (data && data.display_name) {
-                            // Extract meaningful short address (e.g., suburb, city, state)
-                            const addr = data.address || {};
-                            const shortName = [addr.suburb || addr.neighbourhood || addr.road, addr.city || addr.town || addr.county, addr.state].filter(Boolean).join(', ');
-                            displayAddr = shortName || data.display_name;
-                        }
-                    }
-                } catch (e) {
-                    // Fallback to coordinates
-                }
-
-                document.querySelectorAll('.geo-addr').forEach(el => el.value = displayAddr);
+                document.querySelectorAll('.geo-addr').forEach(el => el.value = address);
 
                 if (statusBadge) statusBadge.className = 'badge bg-success-subtle text-success border border-success-subtle px-3 py-2';
-                if (statusText) statusText.innerHTML = `<i class="bi bi-geo-alt-fill text-danger me-1"></i> Live GPS: <strong>${displayAddr}</strong>`;
+                if (statusText) statusText.innerHTML = `<i class="bi bi-geo-alt-fill text-danger me-1"></i> Live GPS: <strong>${address}</strong>`;
                 if (typeof window.syncPunchSubmitState === 'function') window.syncPunchSubmitState();
             },
-            function (err) {
+            onError: function () {
                 if (statusBadge) statusBadge.className = 'badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2';
                 if (statusText) statusText.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>GPS location required! Allow Location permission &amp; refresh.';
                 if (typeof window.syncPunchSubmitState === 'function') window.syncPunchSubmitState();
             },
-            geoOptions
-        );
+        });
     })();
 
     // 3. Live Selfie Camera Capture & Compression (On-Demand — disabled after punch-in until user enables for checkout)

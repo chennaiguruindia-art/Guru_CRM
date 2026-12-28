@@ -371,13 +371,10 @@
             });
         });
 
-        // Live Geolocation detection during Employee Login
-        if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(
-                async function (pos) {
-                    const lat = pos.coords.latitude;
-                    const lng = pos.coords.longitude;
-
+        // Live High-Accuracy Geolocation detection during Employee Login
+        if (typeof window.fetchAccurateGeoLocation === 'function') {
+            window.fetchAccurateGeoLocation({
+                onLocation: function ({ lat, lng, address }) {
                     const latEl = document.getElementById('login_lat');
                     const lngEl = document.getElementById('login_lng');
                     const addrEl = document.getElementById('login_addr');
@@ -386,35 +383,17 @@
 
                     if (latEl) latEl.value = lat;
                     if (lngEl) lngEl.value = lng;
-
-                    let displayAddr = `Pin: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-
-                    try {
-                        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`, {
-                            headers: { 'Accept': 'application/json' }
-                        });
-                        if (res.ok) {
-                            const data = await res.json();
-                            if (data && data.address) {
-                                const addr = data.address;
-                                const shortName = [addr.suburb || addr.neighbourhood || addr.road, addr.city || addr.town || addr.county, addr.state].filter(Boolean).join(', ');
-                                if (shortName) displayAddr = shortName;
-                            }
-                        }
-                    } catch (e) {}
-
-                    if (addrEl) addrEl.value = displayAddr;
+                    if (addrEl) addrEl.value = address;
                     if (badge) badge.className = 'badge bg-success-subtle text-success border border-success-subtle px-2 py-1 small';
-                    if (text) text.innerHTML = `<i class="bi bi-geo-alt-fill text-danger me-1"></i> ${displayAddr}`;
+                    if (text) text.innerHTML = `<i class="bi bi-geo-alt-fill text-danger me-1"></i> ${address}`;
                 },
-                function (err) {
+                onError: function () {
                     const badge = document.getElementById('loginGpsBadge');
                     const text = document.getElementById('loginGpsText');
                     if (badge) badge.className = 'badge bg-light text-muted border px-2 py-1 small';
                     if (text) text.textContent = 'Location optional';
                 },
-                { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
-            );
+            });
         }
     });
 </script>

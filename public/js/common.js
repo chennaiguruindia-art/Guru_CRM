@@ -210,3 +210,107 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 5000);
     });
 });
+
+/**
+ * Shared High-Accuracy Geolocation + English Reverse Geocoding helper.
+ * Uses watchPosition briefly to pick the sharpest GPS fix (lowest accuracy meters)
+ * and requests Nominatim at zoom=18 with accept-language=en for exact street/block/area names.
+ */
+window.fetchAccurateGeoLocation = function ({ onLocation, onError, maxWaitMs = 4500 } = {}) {
+    if (!navigator.geolocation) {
+        if (typeof onError === 'function') onError(new Error('Geolocation not supported'));
+        return;
+    }
+
+    let bestPos = null;
+    let watchId = null;
+    let settleTimer = null;
+    let finished = false;
+
+    async function reverseGeocode(lat, lng, accuracy) {
+        let displayAddr = `GPS Pin: ${lat.toFixed(5)}, ${lng.toFixed(5)} (±${Math.round(accuracy)}m)`;
+        try {
+            const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1&accept-language=en`;
+            const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            if (res.ok) {
+                const data = await res.json();
+                if (data?.display_name) {
+                    displayAddr = String(data.display_name).trim();
+                } else {
+                    const addr = data?.address || {};
+                    const parts = [
+                        addr.house_number && addr.road ? `${addr.house_number} ${addr.road}` : (addr.road || addr.pedestrian || addr.footway || ''),
+                        addr.neighbourhood || addr.quarter || addr.residential || addr.hamlet || addr.locality || '',
+                        addr.suburb || addr.city_district || '',
+                        addr.city || addr.town || addr.village || addr.state_district || '',
+                        addr.state || '',
+                        addr.postcode || '',
+                    ];
+                    const seen = new Set();
+                    const uniqueParts = [];
+                    for (const raw of parts) {
+                        const clean = String(raw || '').trim();
+                        if (!clean) continue;
+                        const key = clean.toLowerCase();
+                        if (!seen.has(key)) {
+                            seen.add(key);
+                            uniqueParts.push(clean);
+                        }
+                    }
+                    if (uniqueParts.length > 0) {
+                        displayAddr = uniqueParts.join(', ');
+                    }
+                }
+            }
+        } catch (e) {
+            // Fallback to coordinates string
+        }
+        return displayAddr;
+    }
+
+    async function emitBest() {
+        if (!bestPos) return;
+        const { latitude: lat, longitude: lng, accuracy } = bestPos.coords;
+        const address = await reverseGeocode(lat, lng, accuracy);
+        if (typeof onLocation === 'function') {
+            onLocation({ lat, lng, accuracy: Math.round(accuracy), address });
+        }
+    }
+
+    function stopWatch() {
+        if (watchId !== null) {
+            navigator.geolocation.clearWatch(watchId);
+            watchId = null;
+        }
+        if (settleTimer !== null) {
+            clearTimeout(settleTimer);
+            settleTimer = null;
+        }
+    }
+
+    watchId = navigator.geolocation.watchPosition(
+        async (pos) => {
+            const isFirst = !bestPos;
+            if (!bestPos || pos.coords.accuracy < bestPos.coords.accuracy) {
+                bestPos = pos;
+                await emitBest();
+            }
+            if (pos.coords.accuracy <= 25 && !finished) {
+                finished = true;
+                stopWatch();
+            } else if (isFirst && settleTimer === null) {
+                settleTimer = setTimeout(() => {
+                    finished = true;
+                    stopWatch();
+                }, maxWaitMs);
+            }
+        },
+        (err) => {
+            if (!bestPos) {
+                stopWatch();
+                if (typeof onError === 'function') onError(err);
+            }
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+};

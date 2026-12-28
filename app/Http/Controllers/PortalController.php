@@ -329,15 +329,15 @@ class PortalController extends Controller
             return back()->with('error', 'Unable to store selfie image on server. Please contact administrator.');
         }
 
-        // Calculate worked hours and determine attendance status & permission consumption
+        // Calculate worked hours and determine attendance status
         $eval = AttendanceRuleService::evaluateCheckOut($attendance, $nowTime);
 
         $attendance->check_out = $nowTime;
         $attendance->check_out_image = $selfiePath;
         $attendance->worked_hours = $eval['worked_hours'];
         $attendance->status = $eval['status'];
-        $attendance->has_permission = $eval['has_permission'];
-        $attendance->permission_reason = $eval['permission_reason'];
+        $attendance->has_permission = false;
+        $attendance->permission_reason = null;
         if ($eval['notes']) {
             $attendance->notes = ($attendance->notes ? $attendance->notes . ' | ' : '') . $eval['notes'];
         }
@@ -359,18 +359,12 @@ class PortalController extends Controller
             'time' => $nowTime,
             'worked_hours' => $eval['worked_hours'],
             'status' => $eval['status'],
-            'has_permission' => $eval['has_permission'],
             'latitude' => $attendance->check_out_latitude,
             'longitude' => $attendance->check_out_longitude,
         ]);
 
         $feedbackMsg = 'Punched out successfully at ' . now('Asia/Kolkata')->format('h:i A') . '!';
-        $feedbackMsg .= " Worked: {$eval['worked_hours']} hrs &middot; Marked as: {$eval['status']}";
-        if ($eval['has_permission']) {
-            $feedbackMsg .= ' (Permission applied: ' . ($eval['used_permissions_before'] + 1) . '/2 used this month).';
-        } elseif ($eval['permission_reason']) {
-            $feedbackMsg .= " ({$eval['permission_reason']}).";
-        }
+        $feedbackMsg .= " Worked: {$eval['worked_hours']} hrs &middot; Marked as: {$eval['status']}.";
 
         return back()->with('success', $feedbackMsg);
     }

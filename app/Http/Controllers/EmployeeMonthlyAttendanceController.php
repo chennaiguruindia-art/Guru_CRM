@@ -184,10 +184,6 @@ class EmployeeMonthlyAttendanceController extends Controller
                     $monthlyHours += $dailyHours;
                     $hrsFormatted = number_format($dailyHours, 2);
 
-                    if ($att->has_permission) {
-                        $permissionDates[] = "{$shortDate} ({$hrsFormatted}h)";
-                    }
-
                     if ($att->status === 'Leave') {
                         $leaveCount++;
                         $leaveDates[] = $shortDate;
@@ -202,8 +198,7 @@ class EmployeeMonthlyAttendanceController extends Controller
                         $halfDayDates[] = "{$shortDate} ({$hrsFormatted}h)";
                         $excelCell = "Half-Day ({$hrsFormatted}h)";
                     } else {
-                        $permSuffix = $att->has_permission ? ' + Perm' : '';
-                        $excelCell = "Present{$permSuffix} ({$hrsFormatted}h)";
+                        $excelCell = "Present ({$hrsFormatted}h)";
                     }
 
                     $days[$day] = [
@@ -288,12 +283,10 @@ class EmployeeMonthlyAttendanceController extends Controller
                 'LOP Days',
                 'Final Paid Days',
                 'Approval Status',
-                'No. of Permissions',
                 'Monthly Work Hours (hrs)',
                 'Leave Dates',
                 'Absent Dates',
                 'Half-Day Dates',
-                'Permission Dates',
             ];
 
             for ($day = 1; $day <= $totalDays; $day++) {
@@ -322,12 +315,10 @@ class EmployeeMonthlyAttendanceController extends Controller
                     $row->lop_days,
                     $row->isApproved() ? $row->paid_days : '-',
                     ucfirst(str_replace('_', ' ', $row->approval_status ?? 'pending')),
-                    $row->no_of_permission,
                     number_format((float) ($det['monthly_work_hours'] ?? 0), 2),
                     ! empty($det['leave_dates']) ? implode(', ', $det['leave_dates']) : 'None',
                     ! empty($det['absent_dates']) ? implode(', ', $det['absent_dates']) : 'None',
                     ! empty($det['half_day_dates']) ? implode(', ', $det['half_day_dates']) : 'None',
-                    ! empty($det['permission_dates']) ? implode(', ', $det['permission_dates']) : 'None',
                 ];
 
                 for ($day = 1; $day <= $totalDays; $day++) {

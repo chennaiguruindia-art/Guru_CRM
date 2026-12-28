@@ -125,7 +125,9 @@ class AttendanceRuleService
     }
 
     /**
-     * Compute worked hours and determine attendance status and permission usage upon check out.
+     * Compute worked hours and determine attendance status upon check out.
+     * Half-Day applies to morning logout by 02:00 PM or afternoon check-in (01:30 PM - 02:15 PM).
+     * All other completed sessions are marked Present (permission rule removed).
      */
     public static function evaluateCheckOut(Attendance $attendance, string $checkOutTimeString): array
     {
@@ -153,65 +155,38 @@ class AttendanceRuleService
         $totalMinutes = max(0, $checkInDateTime->diffInMinutes($checkOutDateTime));
         $workedHours = round($totalMinutes / 60, 2);
 
-        // Count permissions already used by this employee in the month of this attendance record
-        $monthCarbon = Carbon::parse($attendance->date, 'Asia/Kolkata');
-        $startOfMonth = $monthCarbon->copy()->startOfMonth()->toDateString();
-        $endOfMonth = $monthCarbon->copy()->endOfMonth()->toDateString();
-        $monthName = $monthCarbon->format('F Y');
-
-        $usedPermissions = Attendance::where('employee_id', $attendance->employee_id)
-            ->whereBetween('date', [$startOfMonth, $endOfMonth])
-            ->where('id', '!=', $attendance->id)
-            ->where('has_permission', true)
-            ->count();
+        $checkInTime = $checkInDateTime->format('H:i');
+        $checkOutTime = $checkOutDateTime->format('H:i');
 
         $status = 'Present';
-        $hasPermission = false;
-        $permissionReason = null;
         $statusNote = '';
 
-        if ($workedHours >= 9.0) {
-            // >= 9 hours = Full Day Present
-            $status = 'Present';
-            $hasPermission = false;
-            $permissionReason = null;
-            $statusNote = "Present: Completed {$workedHours} hrs (9+ hrs requirement met)";
-        } elseif ($workedHours >= 8.0) {
-            // 8.0 to < 9.0 hours: Permission rule (up to 2 per month)
-            if ($usedPermissions < 2) {
-                $status = 'Present';
-                $hasPermission = true;
-                $permissionNumber = $usedPermissions + 1;
-                $permissionReason = "Permission #{$permissionNumber} of 2 for {$monthName}";
-                $statusNote = "Present with Permission: Worked {$workedHours} hrs (Permission {$permissionNumber}/2 used)";
-            } else {
-                // More than 2 permissions not allowed -> Demoted to Half-Day
-                $status = 'Half-Day';
-                $hasPermission = false;
-                $permissionReason = "Permission limit exceeded (2 of 2 already used for {$monthName})";
-                $statusNote = "Half-Day: Worked {$workedHours} hrs (More than 2 permissions not allowed)";
-            }
-        } elseif ($workedHours >= 4.5) {
-            // 4.5 to < 8.0 hours = Half-Day
+        // Half-Day rules (permission system removed):
+        // 1. Morning Half-Day: login before afternoon window (< 01:30 PM) and logout at or before 02:00 PM (e.g. 9:45 AM - 2:00 PM)
+        $isMorningHalfDay = $checkInTime < '13:30' && $checkOutTime <= '14:00';
+
+        // 2. Afternoon Half-Day: login between 01:30 PM and 02:15 PM (13:30 - 14:15) (e.g. logout around 06:30 PM)
+        $isAfternoonHalfDay = $checkInTime >= '13:30' && $checkInTime <= '14:15';
+
+        if ($isMorningHalfDay) {
             $status = 'Half-Day';
-            $hasPermission = false;
-            $permissionReason = null;
-            $statusNote = "Half-Day: Worked {$workedHours} hrs (Between 4.5 hrs and 8.0 hrs)";
+            $statusNote = "Half-Day: Morning session ({$checkInTime} - {$checkOutTime}, {$workedHours} hrs)";
+        } elseif ($isAfternoonHalfDay) {
+            $status = 'Half-Day';
+            $statusNote = "Half-Day: Afternoon session ({$checkInTime} - {$checkOutTime}, {$workedHours} hrs)";
         } else {
-            // < 4.5 hours = Absent
-            $status = 'Absent';
-            $hasPermission = false;
-            $permissionReason = null;
-            $statusNote = "Absent: Worked {$workedHours} hrs (Less than 4.5 hrs minimum requirement)";
+            // Remaining sessions are marked as Present (no permission deduction)
+            $status = 'Present';
+            $statusNote = "Present: Worked {$workedHours} hrs ({$checkInTime} - {$checkOutTime})";
         }
 
         return [
             'worked_hours' => $workedHours,
             'status' => $status,
-            'has_permission' => $hasPermission,
-            'permission_reason' => $permissionReason,
+            'has_permission' => false,
+            'permission_reason' => null,
             'notes' => $statusNote,
-            'used_permissions_before' => $usedPermissions,
+            'used_permissions_before' => 0,
         ];
     }
 

@@ -178,7 +178,6 @@
 @php
     $monthlyPresentTotal = (float) $records->sum('total_present');
     $monthlyAbsentTotal = (float) $records->sum('total_absent');
-    $monthlyPermissionTotal = (int) $records->sum('no_of_permission');
     $monthlyLopTotal = (float) $records->sum('lop_days');
     $pendingCount = $records->filter(fn ($r) => $r->isPending())->count();
     $branchApprovedCount = $records->filter(fn ($r) => $r->isBranchApproved())->count();
@@ -244,7 +243,7 @@
     </div>
 
     <div class="row g-3 mb-4">
-        <div class="col-6 col-xl-3">
+        <div class="col-6 col-xl-4">
             <div class="card ma-stat-card h-100 p-3" style="--ma-accent:#6366f1;--ma-soft:#eef2ff;">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="ma-stat-label">Staff Members</span>
@@ -253,7 +252,7 @@
                 <div class="ma-stat-value">{{ $records->count() }}</div>
             </div>
         </div>
-        <div class="col-6 col-xl-3">
+        <div class="col-6 col-xl-4">
             <div class="card ma-stat-card h-100 p-3" style="--ma-accent:#16a34a;--ma-soft:#ecfdf3;">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="ma-stat-label">Present Days</span>
@@ -262,22 +261,13 @@
                 <div class="ma-stat-value">{{ number_format($monthlyPresentTotal, fmod($monthlyPresentTotal, 1) == 0 ? 0 : 1) }}</div>
             </div>
         </div>
-        <div class="col-6 col-xl-3">
+        <div class="col-6 col-xl-4">
             <div class="card ma-stat-card h-100 p-3" style="--ma-accent:#ef4444;--ma-soft:#fff1f2;">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="ma-stat-label">Absent Days</span>
                     <span class="ma-stat-icon"><i class="bi bi-person-x-fill"></i></span>
                 </div>
                 <div class="ma-stat-value">{{ number_format($monthlyAbsentTotal, fmod($monthlyAbsentTotal, 1) == 0 ? 0 : 1) }}</div>
-            </div>
-        </div>
-        <div class="col-6 col-xl-3">
-            <div class="card ma-stat-card h-100 p-3" style="--ma-accent:#f59e0b;--ma-soft:#fffbeb;">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="ma-stat-label">Permissions</span>
-                    <span class="ma-stat-icon"><i class="bi bi-clock-history"></i></span>
-                </div>
-                <div class="ma-stat-value">{{ $monthlyPermissionTotal }}</div>
             </div>
         </div>
     </div>
@@ -339,7 +329,6 @@
                         <th>Employee</th>
                         <th class="text-center text-success">Present</th>
                         <th class="text-center text-danger">Absent</th>
-                        <th class="text-center text-warning">Perm.</th>
                         <th class="text-center text-primary">Work Hrs</th>
                         <th class="text-center">PL Balance</th>
                         <th class="text-center" style="width:140px;">Approved PL</th>
@@ -386,11 +375,6 @@
                         <td class="text-center">
                             <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 rounded-pill fw-bold">
                                 {{ fmod($row->total_absent, 1) == 0 ? (int)$row->total_absent : $row->total_absent }}
-                            </span>
-                        </td>
-                        <td class="text-center">
-                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 rounded-pill fw-bold">
-                                {{ $row->no_of_permission }}
                             </span>
                         </td>
                         <td class="text-center">
@@ -521,8 +505,7 @@
                                 <th>Check In</th>
                                 <th>Check Out</th>
                                 <th class="text-end">Daily Work Hrs</th>
-                                <th class="text-center">Status</th>
-                                <th class="pe-3 text-center">Permission</th>
+                                <th class="pe-3 text-center">Status</th>
                             </tr>
                         </thead>
                         <tbody id="dailyHoursModalBody"></tbody>
@@ -593,10 +576,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 else if (d.status === 'Absent') statusBadge = '<span class="badge bg-danger-subtle text-danger">Absent</span>';
                 else if (d.is_sunday) statusBadge = '<span class="badge bg-primary-subtle text-primary">Sunday (Paid)</span>';
 
-                const permBadge = d.has_permission
-                    ? '<span class="badge bg-warning text-dark">Yes</span>'
-                    : '<span class="text-muted">—</span>';
-
                 const autoTag = d.is_auto_checkout
                     ? ' <span class="badge bg-warning-subtle text-warning-emphasis" style="font-size:0.65rem;">Auto</span>'
                     : '';
@@ -608,8 +587,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         <td class="font-monospace small">${d.check_in}</td>
                         <td class="font-monospace small">${d.check_out}${autoTag}</td>
                         <td class="text-end font-monospace fw-bold text-primary">${Number(d.worked_hours).toFixed(2)} hrs</td>
-                        <td class="text-center">${statusBadge}</td>
-                        <td class="pe-3 text-center">${permBadge}</td>
+                        <td class="pe-3 text-center">${statusBadge}</td>
                     </tr>
                 `;
             }).join('');

@@ -7,115 +7,109 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 1.25rem;
-        padding: 1.35rem 1.5rem;
+        gap: 1rem;
+        padding: .9rem 1.25rem;
         border: 1px solid #dcefe2;
-        border-radius: 18px;
+        border-radius: 14px;
         background:
-            radial-gradient(circle at 90% 0%, rgba(34, 197, 94, .12), transparent 30%),
+            radial-gradient(circle at 90% 0%, rgba(34, 197, 94, .10), transparent 30%),
             linear-gradient(120deg, #fff 0%, #f5fbf6 100%);
     }
     #monthly-attendance-page .ma-eyebrow {
         display: inline-flex;
         align-items: center;
-        gap: .4rem;
-        margin-bottom: .35rem;
+        gap: .35rem;
+        margin-bottom: .15rem;
         color: #15803d;
-        font-size: .68rem;
+        font-size: .64rem;
         font-weight: 800;
-        letter-spacing: .12em;
+        letter-spacing: .1em;
         text-transform: uppercase;
     }
     #monthly-attendance-page .ma-hero h1 {
         margin: 0;
         color: #14251a;
-        font-size: clamp(1.3rem, 2vw, 1.7rem);
+        font-size: 1.35rem;
         font-weight: 750;
-        letter-spacing: -.04em;
+        letter-spacing: -.03em;
+        line-height: 1.2;
     }
     #monthly-attendance-page .ma-hero-copy p {
-        margin: .4rem 0 0;
+        margin: .2rem 0 0;
         color: #64746a;
-        font-size: .84rem;
+        font-size: .78rem;
+        white-space: nowrap;
     }
     #monthly-attendance-page .ma-hero-actions .btn {
-        min-height: 39px;
-        border-radius: 10px;
+        min-height: 34px;
+        padding: .35rem .75rem;
+        border-radius: 9px;
+        white-space: nowrap;
     }
     #monthly-attendance-page .ma-filter-card,
     #monthly-attendance-page .ma-stat-card,
     #monthly-attendance-page .ma-table-card {
         border: 1px solid #e6ece8 !important;
-        border-radius: 15px !important;
-        box-shadow: 0 3px 12px rgba(15, 23, 42, .04) !important;
+        border-radius: 13px !important;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, .035) !important;
     }
-    #monthly-attendance-page .ma-filter-card .card-body { padding: 1rem 1.15rem; }
-    #monthly-attendance-page .ma-filter-heading {
-        display: flex;
-        align-items: center;
-        gap: .6rem;
-        margin-bottom: .7rem;
-        color: #33423a;
-        font-size: .82rem;
-        font-weight: 700;
+    #monthly-attendance-page .ma-filter-card .card-body { padding: .65rem .9rem; }
+    #monthly-attendance-page .ma-filters { gap: .5rem !important; }
+    #monthly-attendance-page .ma-filters .form-select,
+    #monthly-attendance-page .ma-filters .form-control,
+    #monthly-attendance-page .ma-filters .btn {
+        min-height: 36px;
+        border-radius: 9px;
     }
-    #monthly-attendance-page .ma-filter-heading i,
+    #monthly-attendance-page .ma-filters > .form-select {
+        width: 190px;
+        flex: 0 0 190px;
+    }
+    #monthly-attendance-page .ma-filters > input[type="month"] {
+        width: 175px;
+        flex: 0 0 175px;
+    }
+    #monthly-attendance-page .ma-search {
+        flex: 1 1 220px;
+        min-width: 180px;
+    }
+    #monthly-attendance-page .ma-search .form-control { border-radius: 9px 0 0 9px; }
+    #monthly-attendance-page .ma-search .btn { border-radius: 0 9px 9px 0; }
     #monthly-attendance-page .ma-stat-icon {
-        width: 34px;
-        height: 34px;
+        width: 36px;
+        height: 36px;
+        flex-shrink: 0;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         border-radius: 10px;
         color: var(--ma-accent, #15803d);
         background: var(--ma-soft, #edf8f0);
+        font-size: 1rem;
     }
-    #monthly-attendance-page .ma-filters { gap: .6rem !important; }
-    #monthly-attendance-page .ma-filters .form-select,
-    #monthly-attendance-page .ma-filters .form-control,
-    #monthly-attendance-page .ma-filters .btn {
-        min-height: 39px;
-        border-radius: 10px;
-    }
-    #monthly-attendance-page .ma-filters .form-select { min-width: 150px; }
-    #monthly-attendance-page .ma-filters .form-control { min-width: 145px; }
-    #monthly-attendance-page .ma-filters > .form-select {
-        width: 205px;
-        flex: 0 0 205px;
-    }
-    #monthly-attendance-page .ma-filters > input[type="month"] {
-        width: 185px;
-        flex: 0 0 185px;
-    }
-    #monthly-attendance-page .ma-search {
-        width: 300px;
-        flex: 0 1 300px;
-    }
-    #monthly-attendance-page .ma-search .form-control { border-radius: 10px 0 0 10px; }
-    #monthly-attendance-page .ma-search .btn { border-radius: 0 10px 10px 0; }
     #monthly-attendance-page .ma-stat-card {
         position: relative;
         overflow: hidden;
-        min-height: 112px;
-        border-radius: 14px !important;
+        min-height: 64px;
+        border-radius: 12px !important;
         transition: transform .18s ease, box-shadow .18s ease;
     }
     #monthly-attendance-page .ma-stat-card::before {
         position: absolute;
         inset: 0 auto 0 0;
-        width: 4px;
+        width: 3.5px;
         background: var(--ma-accent, #16a34a);
         content: "";
     }
     #monthly-attendance-page .ma-stat-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 18px rgba(15, 23, 42, .07) !important;
+        transform: translateY(-1px);
+        box-shadow: 0 6px 14px rgba(15, 23, 42, .06) !important;
     }
     #monthly-attendance-page .ma-stat-value {
         color: #15241b;
-        font-size: 1.55rem;
+        font-size: 1.35rem;
         font-weight: 750;
-        letter-spacing: -.04em;
+        letter-spacing: -.03em;
         line-height: 1.1;
     }
     #monthly-attendance-page .ma-stat-label {
@@ -184,45 +178,40 @@
     $finalApprovedCount = $records->filter(fn ($r) => $r->isApproved())->count();
 @endphp
 <div class="container-fluid px-0" id="monthly-attendance-page">
-    <div class="ma-hero mb-4">
+    <div class="ma-hero mb-3 flex-wrap">
         <div class="ma-hero-copy">
             <div class="ma-eyebrow"><i class="bi bi-calendar3-range-fill"></i> HRM / Attendance</div>
             <h1>Monthly Attendance</h1>
             <p>
                 <span class="badge bg-success-subtle text-success border border-success-subtle">{{ auth()->user()->branchLabel() }}</span>
-                <span class="mx-1">·</span><strong>{{ $monthCarbon->format('F Y') }}</strong>
-                <span class="mx-1">·</span>Employee attendance and work-hour overview
+                <span class="mx-1">&middot;</span><strong>{{ $monthCarbon->format('F Y') }}</strong>
             </p>
         </div>
-        <div class="ma-hero-actions d-flex align-items-center gap-2 flex-wrap">
+        <div class="ma-hero-actions d-flex align-items-center gap-2 flex-nowrap">
             <form method="POST" action="{{ route('hrm.monthly_attendance.sync') }}" class="d-inline">
-            @csrf
-            <input type="hidden" name="month" value="{{ $selectedMonth }}">
-            @if($selectedBranchId)
-                <input type="hidden" name="branch_id" value="{{ $selectedBranchId }}">
-            @endif
+                @csrf
+                <input type="hidden" name="month" value="{{ $selectedMonth }}">
+                @if($selectedBranchId)
+                    <input type="hidden" name="branch_id" value="{{ $selectedBranchId }}">
+                @endif
                 <button type="submit" class="btn btn-success btn-sm">
-                    <i class="bi bi-arrow-clockwise me-1"></i> Sync records
+                    <i class="bi bi-arrow-clockwise me-1"></i>Sync
                 </button>
             </form>
 
             <a href="{{ route('hrm.monthly_attendance', array_filter(['month' => $selectedMonth, 'branch_id' => $selectedBranchId, 'search' => request('search'), 'export' => 'excel'])) }}"
                class="btn btn-primary btn-sm">
-                <i class="bi bi-file-earmark-excel-fill me-1"></i> Download Excel
+                <i class="bi bi-file-earmark-excel-fill me-1"></i>Excel
             </a>
 
             <a href="{{ route('hrm.dashboard') }}" class="btn btn-outline-secondary btn-sm">
-                <i class="bi bi-arrow-left me-1"></i> Back to HRM
+                <i class="bi bi-arrow-left me-1"></i>Back
             </a>
         </div>
     </div>
 
-    <div class="card ma-filter-card mb-4">
+    <div class="card ma-filter-card mb-3">
         <div class="card-body">
-            <div class="ma-filter-heading">
-                <i class="bi bi-sliders"></i>
-                <span>Choose branch, month or employee</span>
-            </div>
             <form method="GET" action="{{ route('hrm.monthly_attendance') }}" class="ma-filters d-flex align-items-center flex-wrap">
                 @if($canSeeAll && $branches->isNotEmpty())
                     <select name="branch_id" class="form-select form-select-sm fw-semibold" onchange="this.form.submit()">
@@ -242,73 +231,65 @@
         </div>
     </div>
 
-    <div class="row g-3 mb-4">
-        <div class="col-6 col-xl-4">
-            <div class="card ma-stat-card h-100 p-3" style="--ma-accent:#6366f1;--ma-soft:#eef2ff;">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="ma-stat-label">Staff Members</span>
+    <div class="row g-2 mb-3">
+        <div class="col-4">
+            <div class="card ma-stat-card py-2 px-3" style="--ma-accent:#6366f1;--ma-soft:#eef2ff;">
+                <div class="d-flex align-items-center gap-3">
                     <span class="ma-stat-icon"><i class="bi bi-people-fill"></i></span>
+                    <div>
+                        <div class="ma-stat-label">Staff Members</div>
+                        <div class="ma-stat-value">{{ $records->count() }}</div>
+                    </div>
                 </div>
-                <div class="ma-stat-value">{{ $records->count() }}</div>
             </div>
         </div>
-        <div class="col-6 col-xl-4">
-            <div class="card ma-stat-card h-100 p-3" style="--ma-accent:#16a34a;--ma-soft:#ecfdf3;">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="ma-stat-label">Present Days</span>
+        <div class="col-4">
+            <div class="card ma-stat-card py-2 px-3" style="--ma-accent:#16a34a;--ma-soft:#ecfdf3;">
+                <div class="d-flex align-items-center gap-3">
                     <span class="ma-stat-icon"><i class="bi bi-check2-circle"></i></span>
+                    <div>
+                        <div class="ma-stat-label">Present Days</div>
+                        <div class="ma-stat-value">{{ number_format($monthlyPresentTotal, fmod($monthlyPresentTotal, 1) == 0 ? 0 : 1) }}</div>
+                    </div>
                 </div>
-                <div class="ma-stat-value">{{ number_format($monthlyPresentTotal, fmod($monthlyPresentTotal, 1) == 0 ? 0 : 1) }}</div>
             </div>
         </div>
-        <div class="col-6 col-xl-4">
-            <div class="card ma-stat-card h-100 p-3" style="--ma-accent:#ef4444;--ma-soft:#fff1f2;">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="ma-stat-label">Absent Days</span>
+        <div class="col-4">
+            <div class="card ma-stat-card py-2 px-3" style="--ma-accent:#ef4444;--ma-soft:#fff1f2;">
+                <div class="d-flex align-items-center gap-3">
                     <span class="ma-stat-icon"><i class="bi bi-person-x-fill"></i></span>
+                    <div>
+                        <div class="ma-stat-label">Absent Days</div>
+                        <div class="ma-stat-value">{{ number_format($monthlyAbsentTotal, fmod($monthlyAbsentTotal, 1) == 0 ? 0 : 1) }}</div>
+                    </div>
                 </div>
-                <div class="ma-stat-value">{{ number_format($monthlyAbsentTotal, fmod($monthlyAbsentTotal, 1) == 0 ? 0 : 1) }}</div>
             </div>
         </div>
     </div>
 
     {{-- Corporate Approval Window Banner --}}
     @if(! $canApproveMonth)
-        <div class="alert border-0 shadow-sm mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2"
-             style="background:#fffbeb;border-left:4px solid #d97706 !important;border-radius:14px;">
-            <div class="d-flex align-items-center gap-3">
-                <span class="d-inline-flex align-items-center justify-content-center rounded-3 bg-warning-subtle text-warning-emphasis flex-shrink-0" style="width:40px;height:40px;">
-                    <i class="bi bi-lock-fill fs-5"></i>
-                </span>
-                <div>
-                    <div class="fw-bold text-dark small">Month-End Approval Locked</div>
-                    <div class="text-muted small">
-                        {{ $monthCarbon->format('F Y') }} is still in progress. Two-step approval (Branch Admin &rarr; Super Admin) opens on <strong>{{ $approvalOpensDate }}</strong>.
-                    </div>
-                </div>
+        <div class="alert border-0 shadow-sm py-2 px-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2"
+             style="background:#fffbeb;border-left:3.5px solid #d97706 !important;border-radius:11px;">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-lock-fill text-warning-emphasis"></i>
+                <span class="small text-dark"><strong>Approval Locked</strong> &middot; {{ $monthCarbon->format('F Y') }} opens on <strong>{{ $approvalOpensDate }}</strong></span>
             </div>
-            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-2">
+            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2 py-1">
                 Opens {{ $approvalOpensDate }}
             </span>
         </div>
     @else
-        <div class="alert border-0 shadow-sm mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2"
-             style="background:#f0fdf4;border-left:4px solid #16a34a !important;border-radius:14px;">
-            <div class="d-flex align-items-center gap-3">
-                <span class="d-inline-flex align-items-center justify-content-center rounded-3 bg-success-subtle text-success flex-shrink-0" style="width:40px;height:40px;">
-                    <i class="bi bi-shield-check fs-5"></i>
-                </span>
-                <div>
-                    <div class="fw-bold text-dark small">Approval Window Open &middot; {{ $monthCarbon->format('F Y') }}</div>
-                    <div class="text-muted small">
-                        Step 1: Branch Admin enters Paid Leave days &amp; approves &nbsp;&rarr;&nbsp; Step 2: Super Admin finalizes, deducts Paid Leave balance &amp; locks LOP for Payslips.
-                    </div>
-                </div>
+        <div class="alert border-0 shadow-sm py-2 px-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2"
+             style="background:#f0fdf4;border-left:3.5px solid #16a34a !important;border-radius:11px;">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-shield-check text-success"></i>
+                <span class="small text-dark"><strong>Approval Open &middot; {{ $monthCarbon->format('F Y') }}</strong> &middot; <span class="text-muted">Branch Admin &rarr; Super Admin finalizes &amp; locks LOP</span></span>
             </div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-2">Pending: {{ $pendingCount }}</span>
-                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-3 py-2">Branch Approved: {{ $branchApprovedCount }}</span>
-                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2">Final Approved: {{ $finalApprovedCount }}</span>
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2 py-1">Pending: {{ $pendingCount }}</span>
+                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-2 py-1">Branch: {{ $branchApprovedCount }}</span>
+                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1">Approved: {{ $finalApprovedCount }}</span>
             </div>
         </div>
     @endif
@@ -317,7 +298,6 @@
         <div class="card-header ma-table-heading d-flex justify-content-between align-items-center">
             <div>
                 <div class="fw-bold text-dark"><i class="bi bi-table me-2 text-success"></i>Monthly Attendance &amp; Leave Approval</div>
-                <div class="small text-muted mt-1">{{ $records->count() }} employees &middot; {{ $monthCarbon->format('F Y') }} &middot; Total LOP: <strong class="text-danger">{{ number_format($monthlyLopTotal, fmod($monthlyLopTotal, 1) == 0 ? 0 : 1) }}</strong> days</div>
             </div>
             <span class="badge bg-light text-secondary border rounded-pill px-3 py-2">{{ $monthCarbon->format('M Y') }}</span>
         </div>

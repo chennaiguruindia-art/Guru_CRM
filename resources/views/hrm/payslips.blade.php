@@ -343,26 +343,6 @@
                                 <div class="text-muted small mt-1" id="displayNetWords">Form XXVIII Net Pay</div>
                             </div>
 
-                            <div class="row g-3">
-                                <div class="col-sm-6">
-                                    <label class="form-label small fw-semibold text-secondary">Payment Status *</label>
-                                    <select name="payment_status" class="form-select rounded-3" required>
-                                        <option value="Paid" {{ old('payment_status', $payslip->payment_status ?? 'Paid') == 'Paid' ? 'selected' : '' }}>Paid</option>
-                                        <option value="In Progress" {{ old('payment_status', $payslip->payment_status ?? '') == 'In Progress' ? 'selected' : '' }}>In Progress</option>
-                                        <option value="Processing" {{ old('payment_status', $payslip->payment_status ?? '') == 'Processing' ? 'selected' : '' }}>Processing</option>
-                                        <option value="Draft" {{ old('payment_status', $payslip->payment_status ?? '') == 'Draft' ? 'selected' : '' }}>Draft</option>
-                                    </select>
-                                </div>
-                                <div class="col-sm-6">
-                                    <label class="form-label small fw-semibold text-secondary">Payment Date</label>
-                                    <input type="date" name="payment_date" class="form-control rounded-3" value="{{ old('payment_date', $payslip->payment_date ? \Carbon\Carbon::parse($payslip->payment_date)->format('Y-m-d') : '') }}">
-                                </div>
-                                <div class="col-12">
-                                    <label class="form-label small fw-semibold text-secondary">Payslip Remarks / Note</label>
-                                    <input type="text" name="remarks" class="form-control rounded-3" value="{{ old('remarks', $payslip->remarks ?? '') }}" placeholder="e.g. Regular monthly payroll statement">
-                                </div>
-                            </div>
-
                             {{-- Form Actions --}}
                             <div class="d-flex align-items-center justify-content-between mt-4 pt-3 border-top flex-wrap gap-2">
                                 <button type="submit" class="btn btn-success rounded-pill px-4 py-2 fw-semibold shadow-xs d-inline-flex align-items-center gap-2">

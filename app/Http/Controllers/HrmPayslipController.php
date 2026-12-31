@@ -118,9 +118,6 @@ class HrmPayslipController extends Controller
             'net_salary' => 'required|numeric|min:0',
             'total_working_days' => 'required|integer|min:1|max:31',
             'paid_days' => 'required|numeric|min:0|max:31',
-            'payment_status' => 'required|string|in:Paid,In Progress,Draft,Processing,Pending',
-            'payment_date' => 'nullable|date',
-            'remarks' => 'nullable|string|max:500',
         ]);
 
         try {
@@ -154,9 +151,9 @@ class HrmPayslipController extends Controller
             'net_salary' => (float) $validated['net_salary'],
             'total_working_days' => (int) $validated['total_working_days'],
             'paid_days' => (float) $validated['paid_days'],
-            'payment_status' => $validated['payment_status'],
-            'payment_date' => $validated['payment_date'] ?: ($validated['payment_status'] === 'Paid' ? now()->toDateString() : null),
-            'remarks' => $validated['remarks'],
+            'payment_status' => 'Paid',
+            'payment_date' => null,
+            'remarks' => null,
             'is_manual' => true,
         ]);
 

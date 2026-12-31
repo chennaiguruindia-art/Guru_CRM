@@ -168,12 +168,34 @@
 @endif
 
 <div class="card employees-table-card">
-    <div class="card-header employees-table-heading d-flex justify-content-between align-items-center">
+    <div class="card-header employees-table-heading d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
             <div class="fw-bold text-dark"><i class="bi bi-people-fill me-2 text-success"></i>{{ ($showDisabled ?? false) ? 'Former Employees' : 'Employee Directory' }}</div>
             <div class="small text-muted mt-1">{{ $employees->total() }} {{ Str::plural('employee', $employees->total()) }} in this list</div>
         </div>
-        <span class="badge bg-light text-secondary border rounded-pill px-3 py-2">{{ ($showDisabled ?? false) ? 'Disabled' : 'Active Staff' }}</span>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <form method="GET" action="{{ ($showDisabled ?? false) ? route('employees.old') : route('employees.index') }}" class="m-0">
+                @if(request('branch_id'))
+                    <input type="hidden" name="branch_id" value="{{ request('branch_id') }}">
+                @endif
+                @if(request('department'))
+                    <input type="hidden" name="department" value="{{ request('department') }}">
+                @endif
+                <div class="input-group input-group-sm" style="min-width: 240px;">
+                    <input type="text" name="search" class="form-control rounded-start-pill ps-3" placeholder="Search name, code, phone..." value="{{ request('search') }}">
+                    @if(request('search'))
+                        <a href="{{ ($showDisabled ?? false) ? route('employees.old', array_filter(['branch_id' => request('branch_id'), 'department' => request('department')])) : route('employees.index', array_filter(['branch_id' => request('branch_id'), 'department' => request('department')])) }}"
+                           class="btn btn-outline-secondary" title="Clear search">
+                            <i class="bi bi-x-lg"></i>
+                        </a>
+                    @endif
+                    <button class="btn btn-success rounded-end-pill px-3" type="submit" title="Search">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </div>
+            </form>
+            <span class="badge bg-light text-secondary border rounded-pill px-3 py-2">{{ ($showDisabled ?? false) ? 'Disabled' : 'Active Staff' }}</span>
+        </div>
     </div>
     <div class="table-responsive">
         <table class="table employees-table table-crm align-middle mb-0">

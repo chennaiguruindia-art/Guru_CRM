@@ -408,16 +408,12 @@
                                 <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill">
                                     <i class="bi bi-lock-fill me-1"></i>Approved
                                 </span>
-                                @if($row->superAdminApprover)
-                                    <div class="text-muted mt-1" style="font-size:0.68rem;">{{ $row->superAdminApprover->name }}</div>
-                                @endif
+                                <div class="text-muted mt-1" style="font-size:0.68rem;">Super Admin</div>
                             @elseif($isBranchOk)
                                 <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 rounded-pill">
                                     <i class="bi bi-hourglass-split me-1"></i>Branch Approved
                                 </span>
-                                @if($row->branchApprover)
-                                    <div class="text-muted mt-1" style="font-size:0.68rem;">{{ $row->branchApprover->name }}</div>
-                                @endif
+                                <div class="text-muted mt-1" style="font-size:0.68rem;">Branch Admin</div>
                             @else
                                 <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 rounded-pill">
                                     <i class="bi bi-clock me-1"></i>Pending

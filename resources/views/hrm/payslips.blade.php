@@ -164,7 +164,7 @@
         </div>
 
         {{-- 4. Payslip Edit / Fill Form --}}
-        <form method="POST" action="{{ route('hrm.payslips.store') }}" id="payslipForm">
+        <form method="POST" action="{{ route('hrm.payslips.store') }}" id="payslipForm" autocomplete="off">
             @csrf
             <input type="hidden" name="employee_id" value="{{ $selectedEmployee->id }}">
             <input type="hidden" name="salary_month" value="{{ $selectedMonth }}">
@@ -185,7 +185,7 @@
                             <div class="row g-3">
                                 <div class="col-sm-6">
                                     <label class="form-label small fw-semibold text-secondary">Total Calendar Days *</label>
-                                    <input type="number" name="total_working_days" id="total_working_days" class="form-control rounded-3" value="{{ old('total_working_days', $payslip->total_working_days ?? 30) }}" min="1" max="31" required onchange="calculatePayroll()">
+                                    <input type="number" name="total_working_days" id="total_working_days" class="form-control rounded-3" value="{{ old('total_working_days', $payslip->total_working_days ?? 30) }}" min="1" max="31" required onchange="onTotalDaysChange()">
                                 </div>
                                 <div class="col-sm-6">
                                     <label class="form-label small fw-semibold text-secondary">Total Days Present *</label>
@@ -215,11 +215,8 @@
                                     <i class="bi bi-wallet2 text-success"></i>
                                     Form XXVIII Earnings Breakdown
                                 </h6>
-                                <p class="text-muted small mb-0">Statutory earnings: Basic, DA, Bonus, Leave Encashment, Other</p>
+                                <p class="text-muted small mb-0">Basic (6000), DA (5735), HRA (4473), Other Allowance (remaining) — all prorated</p>
                             </div>
-                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2.5 py-1 small" onclick="setBasicEqualsMaster()">
-                                Basic = Master
-                            </button>
                         </div>
                         <div class="card-body p-4">
                             <div class="row g-3">
@@ -227,22 +224,25 @@
                                     <label class="form-label small fw-semibold text-secondary">Basic Salary (₹) *</label>
                                     <div class="input-group">
                                         <span class="input-group-text bg-light text-muted border-end-0">₹</span>
-                                        <input type="number" step="0.01" name="basic_salary" id="basic_salary" class="form-control rounded-end-3" value="{{ old('basic_salary', $payslip->basic_salary ?? $selectedEmployee->basic_salary ?? $selectedEmployee->salary) }}" min="0" required oninput="calculatePayroll()">
+                                        <input type="number" step="0.01" name="basic_salary" id="basic_salary" class="form-control rounded-end-3" value="{{ old('basic_salary', $payslip->basic_salary ?? 6000) }}" min="0" required oninput="onBasicChange()">
                                     </div>
+                                    <small class="text-muted" style="font-size: 0.75rem;">(6000 / Total Days) × Present Days</small>
                                 </div>
                                 <div class="col-sm-6">
                                     <label class="form-label small fw-semibold text-secondary">Dearness Allowance (DA) (₹)</label>
                                     <div class="input-group">
                                         <span class="input-group-text bg-light text-muted border-end-0">₹</span>
-                                        <input type="number" step="0.01" name="da" id="da" class="form-control rounded-end-3" value="{{ old('da', $payslip->da ?? $selectedEmployee->da ?? 0) }}" min="0" oninput="calculatePayroll()">
+                                        <input type="number" step="0.01" name="da" id="da" class="form-control rounded-end-3" value="{{ old('da', $payslip->da ?? 0) }}" min="0" oninput="calculatePayroll()">
                                     </div>
+                                    <small class="text-muted" style="font-size: 0.75rem;">(5735 / Total Days) × Present Days</small>
                                 </div>
                                 <div class="col-sm-6">
-                                    <label class="form-label small fw-semibold text-secondary">Bonus (₹)</label>
+                                    <label class="form-label small fw-semibold text-secondary">House Rent Allowance (HRA) (₹)</label>
                                     <div class="input-group">
                                         <span class="input-group-text bg-light text-muted border-end-0">₹</span>
-                                        <input type="number" step="0.01" name="bonus" id="bonus" class="form-control rounded-end-3" value="{{ old('bonus', $payslip->bonus ?? $selectedEmployee->bonus ?? 0) }}" min="0" oninput="calculatePayroll()">
+                                        <input type="number" step="0.01" name="hra" id="hra" class="form-control rounded-end-3" value="{{ old('hra', $payslip->hra ?? 0) }}" min="0" oninput="calculatePayroll()">
                                     </div>
+                                    <small class="text-muted" style="font-size: 0.75rem;">(4473 / Total Days) × Present Days</small>
                                 </div>
                                 <div class="col-sm-6">
                                     <label class="form-label small fw-semibold text-secondary">Leave Encashment (₹)</label>
@@ -255,8 +255,9 @@
                                     <label class="form-label small fw-semibold text-secondary">Other Allowance (₹)</label>
                                     <div class="input-group">
                                         <span class="input-group-text bg-light text-muted border-end-0">₹</span>
-                                        <input type="number" step="0.01" name="other_allowance" id="other_allowance" class="form-control rounded-end-3" value="{{ old('other_allowance', $payslip->other_allowance ?? $selectedEmployee->other_allowance ?? 0) }}" min="0" oninput="calculatePayroll()">
+                                        <input type="number" step="0.01" name="other_allowance" id="other_allowance" class="form-control rounded-end-3" value="{{ old('other_allowance', $payslip->other_allowance ?? 0) }}" min="0" oninput="calculatePayroll()">
                                     </div>
+                                    <small class="text-muted" style="font-size: 0.75rem;">Remaining after Basic+DA+HRA, prorated</small>
                                 </div>
                                 <div class="col-sm-6">
                                     <label class="form-label small fw-bold text-dark">Total Gross Salary (₹) *</label>
@@ -294,7 +295,7 @@
                                         <span class="input-group-text bg-light text-muted border-end-0">₹</span>
                                         <input type="number" step="0.01" name="pf_deduction" id="pf_deduction" class="form-control rounded-end-3" value="{{ old('pf_deduction', $payslip->pf_deduction ?? 0) }}" min="0" oninput="calculatePayroll()">
                                     </div>
-                                    <small class="text-muted" style="font-size: 0.75rem;">12% Basic (Max ₹1800)</small>
+                                    <small class="text-muted" style="font-size: 0.75rem;">12% of Earned Basic Salary</small>
                                 </div>
                                 <div class="col-sm-6">
                                     <label class="form-label small fw-semibold text-secondary">ESI Deduction (₹)</label>
@@ -302,14 +303,15 @@
                                         <span class="input-group-text bg-light text-muted border-end-0">₹</span>
                                         <input type="number" step="0.01" name="esi_deduction" id="esi_deduction" class="form-control rounded-end-3" value="{{ old('esi_deduction', $payslip->esi_deduction ?? 0) }}" min="0" oninput="calculatePayroll()">
                                     </div>
-                                    <small class="text-muted" style="font-size: 0.75rem;">0.75% of Gross (if Gross ≤ ₹21k)</small>
+                                    <small class="text-muted" style="font-size: 0.75rem;">Set to ₹0.00 for now</small>
                                 </div>
                                 <div class="col-sm-6">
                                     <label class="form-label small fw-semibold text-secondary">Professional Tax (PT) (₹)</label>
                                     <div class="input-group">
                                         <span class="input-group-text bg-light text-muted border-end-0">₹</span>
-                                        <input type="number" step="0.01" name="professional_tax" id="professional_tax" class="form-control rounded-end-3" value="{{ old('professional_tax', $payslip->professional_tax ?? 200) }}" min="0" oninput="calculatePayroll()">
+                                        <input type="number" step="0.01" name="professional_tax" id="professional_tax" class="form-control rounded-end-3" value="{{ old('professional_tax', $payslip->professional_tax ?? 208) }}" min="0" oninput="calculatePayroll()">
                                     </div>
+                                    <small class="text-muted" style="font-size: 0.75rem;">Fixed ₹208 for all employees</small>
                                 </div>
                                 <div class="col-sm-6">
                                     <label class="form-label small fw-semibold text-secondary">Other Deductions (₹)</label>
@@ -372,12 +374,6 @@
                                     <a href="{{ route('hrm.payslips.print', ['employee' => $selectedEmployee->id, 'month' => $selectedMonth]) }}" target="_blank" class="btn btn-outline-primary rounded-pill px-3 py-2 fw-semibold small shadow-xs">
                                         <i class="bi bi-printer me-1"></i>Print Payslip
                                     </a>
-
-                                    @if($isExisting && $payslip->id)
-                                        <button type="button" class="btn btn-outline-danger rounded-pill px-3 py-2 small shadow-xs" onclick="confirmResetAuto()">
-                                            <i class="bi bi-arrow-counterclockwise me-1"></i>Reset to Auto
-                                        </button>
-                                    @endif
                                 </div>
                             </div>
                         </div>
@@ -385,14 +381,6 @@
                 </div>
             </div>
         </form>
-
-        {{-- Hidden Delete Form for Resetting to Auto --}}
-        @if($isExisting && $payslip->id)
-            <form id="deletePayslipForm" action="{{ route('hrm.payslips.destroy', $payslip->id) }}" method="POST" style="display: none;">
-                @csrf
-                @method('DELETE')
-            </form>
-        @endif
 
     @else
         <div class="card border-0 shadow-sm rounded-4 text-center py-5">
@@ -510,15 +498,15 @@ function parseNum(id) {
     return isNaN(v) ? 0 : v;
 }
 
-function setBasicEqualsMaster() {
-    if (masterSalary > 0) {
-        document.getElementById('basic_salary').value = masterSalary.toFixed(2);
-        document.getElementById('da').value = '0.00';
-        document.getElementById('bonus').value = '0.00';
-        document.getElementById('leave_encashment').value = '0.00';
-        document.getElementById('other_allowance').value = '0.00';
-        calculatePayroll();
-    }
+function onTotalDaysChange() {
+    const totalCal = parseNum('total_working_days');
+    const present = Math.min(parseNum('paid_days'), totalCal);
+    document.getElementById('paid_days').value = present.toFixed(1);
+    const lop = Math.max(0, totalCal - present);
+    document.getElementById('lop_days').value = lop.toFixed(1);
+    recalcBasicAndPf();
+    recalcLopAmount();
+    calculatePayroll();
 }
 
 function onPresentDaysChange() {
@@ -526,6 +514,7 @@ function onPresentDaysChange() {
     const present = parseNum('paid_days');
     const lop = Math.max(0, totalCal - present);
     document.getElementById('lop_days').value = lop.toFixed(1);
+    recalcBasicAndPf();
     recalcLopAmount();
     calculatePayroll();
 }
@@ -535,72 +524,83 @@ function onLopDaysChange() {
     const lop = parseNum('lop_days');
     const present = Math.max(0, totalCal - lop);
     document.getElementById('paid_days').value = present.toFixed(1);
+    recalcBasicAndPf();
     recalcLopAmount();
     calculatePayroll();
 }
 
-function recalcLopAmount() {
+function onBasicChange() {
+    const basic = parseNum('basic_salary');
+    const pf = Math.round(basic * 0.12 * 100) / 100;
+    document.getElementById('pf_deduction').value = pf.toFixed(2);
+    calculatePayroll();
+}
+
+function recalcBasicAndPf() {
     const totalCal = parseNum('total_working_days');
-    const lop = parseNum('lop_days');
-    const gross = parseNum('gross_salary');
-    if (totalCal > 0 && lop > 0 && gross > 0) {
-        const rate = gross / totalCal;
-        const lopDed = Math.round(lop * rate * 100) / 100;
-        document.getElementById('lop_deduction').value = lopDed.toFixed(2);
-    } else {
-        document.getElementById('lop_deduction').value = '0.00';
+    const present = parseNum('paid_days');
+    if (totalCal > 0) {
+        const ratio = present / totalCal;
+        const basicBase = 6000.00;
+        const daBase = 5735.00;
+        const hraBase = 4473.00;
+        const otherBase = Math.max(0, masterSalary - (basicBase + daBase + hraBase));
+
+        const basic = Math.round(basicBase * ratio * 100) / 100;
+        const da = Math.round(daBase * ratio * 100) / 100;
+        const hra = Math.round(hraBase * ratio * 100) / 100;
+        const other = Math.round(otherBase * ratio * 100) / 100;
+
+        document.getElementById('basic_salary').value = basic.toFixed(2);
+        document.getElementById('da').value = da.toFixed(2);
+        const hraEl = document.getElementById('hra');
+        if (hraEl) hraEl.value = hra.toFixed(2);
+        document.getElementById('other_allowance').value = other.toFixed(2);
+
+        const pf = Math.round(basic * 0.12 * 100) / 100;
+        document.getElementById('pf_deduction').value = pf.toFixed(2);
     }
 }
 
+function recalcLopAmount() {
+    // Earnings (Basic, DA, HRA, Other Allowance) are already prorated by paid days
+    document.getElementById('lop_deduction').value = '0.00';
+}
+
 function recalcStatutoryDeductions() {
-    const basic = parseNum('basic_salary');
-    const gross = parseNum('gross_salary');
-
-    // PF: 12% of basic capped at 1800
-    const pf = Math.min(Math.round(basic * 0.12 * 100) / 100, 1800.00);
-    document.getElementById('pf_deduction').value = pf.toFixed(2);
-
-    // ESI: 0.75% of gross if gross <= 21000
-    const esi = (gross <= 21000) ? (Math.round(gross * 0.0075 * 100) / 100) : 0.00;
-    document.getElementById('esi_deduction').value = esi.toFixed(2);
-
-    // PT: 200 standard
-    document.getElementById('professional_tax').value = '200.00';
-
+    recalcBasicAndPf();
+    document.getElementById('esi_deduction').value = '0.00';
+    document.getElementById('professional_tax').value = '208.00';
+    document.getElementById('lop_deduction').value = '0.00';
     calculatePayroll();
 }
 
 function calculatePayroll() {
-    // 1. Gross Earnings
-    const basic = parseNum('basic_salary');
-    const da = parseNum('da');
-    const bonus = parseNum('bonus');
-    const leave = parseNum('leave_encashment');
-    const other = parseNum('other_allowance');
-
-    const gross = Math.round((basic + da + bonus + leave + other) * 100) / 100;
-    document.getElementById('gross_salary').value = gross.toFixed(2);
-
-    // 2. Total Deductions
+    // 1. Deductions (needed so final Gross includes PF + PT)
     const pf = parseNum('pf_deduction');
     const esi = parseNum('esi_deduction');
     const pt = parseNum('professional_tax');
     const lop = parseNum('lop_deduction');
     const otherDed = parseNum('other_deductions');
 
+    // 2. Gross Earnings (includes PF + PT)
+    const basic = parseNum('basic_salary');
+    const da = parseNum('da');
+    const hra = parseNum('hra');
+    const leave = parseNum('leave_encashment');
+    const other = parseNum('other_allowance');
+
+    const gross = Math.round((basic + da + hra + leave + other + pf + pt) * 100) / 100;
+    document.getElementById('gross_salary').value = gross.toFixed(2);
+
+    // 3. Total Deductions
     const totalDed = Math.round((pf + esi + pt + lop + otherDed) * 100) / 100;
     document.getElementById('total_deductions').value = totalDed.toFixed(2);
 
-    // 3. Net Salary
+    // 4. Net Salary
     const net = Math.max(0, Math.round((gross - totalDed) * 100) / 100);
     document.getElementById('net_salary').value = net.toFixed(2);
     document.getElementById('displayNetSalary').innerText = '₹' + net.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function confirmResetAuto() {
-    if (confirm('Are you sure you want to delete this saved payslip? The system will revert back to auto-calculated attendance values.')) {
-        document.getElementById('deletePayslipForm').submit();
-    }
 }
 
 // Initial calculation on page load

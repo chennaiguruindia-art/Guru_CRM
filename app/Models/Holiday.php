@@ -65,7 +65,7 @@ class Holiday extends Model
     public static function forMonth(string $yearMonth, ?int $branchId = null, bool $paidOnly = false): \Illuminate\Support\Collection
     {
         try {
-            $monthDate = Carbon::createFromFormat('Y-m', $yearMonth, 'Asia/Kolkata');
+            $monthDate = Carbon::createFromFormat('!Y-m', $yearMonth, 'Asia/Kolkata');
         } catch (\Throwable $e) {
             $monthDate = now('Asia/Kolkata');
         }

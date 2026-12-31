@@ -16,7 +16,7 @@ class EmployeeMonthlyAttendanceController extends BaseApiController
         $selectedMonth = $request->input('month', now('Asia/Kolkata')->format('Y-m'));
 
         try {
-            $monthCarbon = Carbon::createFromFormat('Y-m', $selectedMonth, 'Asia/Kolkata');
+            $monthCarbon = Carbon::createFromFormat('!Y-m', $selectedMonth, 'Asia/Kolkata');
         } catch (\Throwable) {
             $monthCarbon = now('Asia/Kolkata');
             $selectedMonth = $monthCarbon->format('Y-m');

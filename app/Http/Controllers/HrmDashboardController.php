@@ -68,7 +68,7 @@ class HrmDashboardController extends Controller
             $startDate = now()->startOfWeek()->toDateString();
             $endDate = now()->endOfWeek()->toDateString();
         } elseif ($period === 'month') {
-            $monthObj = Carbon::createFromFormat('Y-m', $selectedMonth ?: now()->format('Y-m')) ?: now();
+            $monthObj = Carbon::createFromFormat('!Y-m', $selectedMonth ?: now()->format('Y-m')) ?: now();
             $startDate = $monthObj->copy()->startOfMonth()->toDateString();
             $endDate = $monthObj->copy()->endOfMonth()->toDateString();
         }
@@ -156,7 +156,7 @@ class HrmDashboardController extends Controller
     {
         $user = $request->user();
         $selectedMonth = $request->input('month', now()->format('Y-m'));
-        $dateObj = Carbon::createFromFormat('Y-m', $selectedMonth) ?: now();
+        $dateObj = Carbon::createFromFormat('!Y-m', $selectedMonth) ?: now();
         $startOfMonth = $dateObj->copy()->startOfMonth()->toDateString();
         $endOfMonth = $dateObj->copy()->endOfMonth()->toDateString();
 

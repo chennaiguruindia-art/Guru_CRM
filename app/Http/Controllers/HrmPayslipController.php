@@ -52,7 +52,7 @@ class HrmPayslipController extends Controller
 
         $selectedMonth = $request->input('month', now('Asia/Kolkata')->format('Y-m'));
         try {
-            $monthCarbon = Carbon::createFromFormat('Y-m', $selectedMonth, 'Asia/Kolkata');
+            $monthCarbon = Carbon::createFromFormat('!Y-m', $selectedMonth, 'Asia/Kolkata');
         } catch (\Throwable $e) {
             $monthCarbon = now('Asia/Kolkata');
             $selectedMonth = $monthCarbon->format('Y-m');
@@ -63,16 +63,8 @@ class HrmPayslipController extends Controller
         $isExisting = false;
 
         if ($selectedEmployee) {
-            $payslip = Payslip::where('employee_id', $selectedEmployee->id)
-                ->where('salary_month', $selectedMonth)
-                ->first();
-
-            if ($payslip) {
-                $isExisting = true;
-            } else {
-                // Generate auto-calculated proposal based on employee's base salary & attendance
-                $payslip = $this->calculateProposedPayslip($selectedEmployee, $selectedMonth);
-            }
+            $payslip = $this->calculateProposedPayslip($selectedEmployee, $selectedMonth);
+            $isExisting = false;
         }
 
         // 5. Recent / Generated payslips for this month (scoped to selected branch if applicable)
@@ -111,6 +103,7 @@ class HrmPayslipController extends Controller
             'salary_month' => 'required|regex:/^\d{4}-\d{2}$/',
             'basic_salary' => 'required|numeric|min:0',
             'da' => 'nullable|numeric|min:0',
+            'hra' => 'nullable|numeric|min:0',
             'bonus' => 'nullable|numeric|min:0',
             'leave_encashment' => 'nullable|numeric|min:0',
             'other_allowance' => 'nullable|numeric|min:0',
@@ -131,7 +124,7 @@ class HrmPayslipController extends Controller
         ]);
 
         try {
-            $monthDate = Carbon::createFromFormat('Y-m', $validated['salary_month'], 'Asia/Kolkata');
+            $monthDate = Carbon::createFromFormat('!Y-m', $validated['salary_month'], 'Asia/Kolkata');
             $monthName = $monthDate->format('F Y');
         } catch (\Throwable $e) {
             $monthName = $validated['salary_month'];
@@ -146,7 +139,8 @@ class HrmPayslipController extends Controller
             'month_name' => $monthName,
             'basic_salary' => (float) $validated['basic_salary'],
             'da' => (float) ($validated['da'] ?? 0),
-            'bonus' => (float) ($validated['bonus'] ?? 0),
+            'hra' => (float) ($validated['hra'] ?? 0),
+            'bonus' => 0.00,
             'leave_encashment' => (float) ($validated['leave_encashment'] ?? 0),
             'other_allowance' => (float) ($validated['other_allowance'] ?? 0),
             'gross_salary' => (float) $validated['gross_salary'],
@@ -178,13 +172,7 @@ class HrmPayslipController extends Controller
      */
     public function print(Employee $employee, string $month): View
     {
-        $payslip = Payslip::where('employee_id', $employee->id)
-            ->where('salary_month', $month)
-            ->first();
-
-        if (! $payslip) {
-            $payslip = $this->calculateProposedPayslip($employee, $month);
-        }
+        $payslip = $this->calculateProposedPayslip($employee, $month);
 
         return view('portal.payslip-print', compact('employee', 'payslip'));
     }
@@ -211,7 +199,7 @@ class HrmPayslipController extends Controller
     private function calculateProposedPayslip(Employee $employee, string $salaryMonth): Payslip
     {
         try {
-            $date = Carbon::createFromFormat('Y-m', $salaryMonth, 'Asia/Kolkata');
+            $date = Carbon::createFromFormat('!Y-m', $salaryMonth, 'Asia/Kolkata');
         } catch (\Throwable $e) {
             $date = now('Asia/Kolkata');
             $salaryMonth = $date->format('Y-m');
@@ -287,34 +275,37 @@ class HrmPayslipController extends Controller
         }
 
         $monthlyGrossSalary = (float) ($employee->salary > 0 ? $employee->salary : 20000.00);
-        $basic = round(((float) ($employee->basic_salary ?: $monthlyGrossSalary)), 2);
-        $da = round(((float) ($employee->da ?? 0)), 2);
-        $bonus = round(((float) ($employee->bonus ?? 0)), 2);
-        $leaveEncashment = round(((float) ($employee->leave_encashment ?? 0)), 2);
-        $other = round(((float) ($employee->other_allowance ?? 0)), 2);
-        $gross = round($basic + $da + $bonus + $leaveEncashment + $other, 2);
 
-        $dailyRate = $totalDaysInMonth > 0 ? ($gross / $totalDaysInMonth) : 0;
-        $lopDeduction = round($totalLopDays * $dailyRate, 2);
+        // Fixed monthly bases prorated by paid/present days:
+        // Basic = 6000, DA = 5735, HRA = 4473, Other Allowance = remaining (max 0)
+        $basicBase = 6000.00;
+        $daBase = 5735.00;
+        $hraBase = 4473.00;
+        $otherBase = max(0.00, $monthlyGrossSalary - ($basicBase + $daBase + $hraBase));
+
+        $ratio = $totalDaysInMonth > 0 ? ($totalDaysPresent / $totalDaysInMonth) : 0;
+        $basic = round($basicBase * $ratio, 2);
+        $da = round($daBase * $ratio, 2);
+        $hra = round($hraBase * $ratio, 2);
+        $other = round($otherBase * $ratio, 2);
+        $bonus = 0.00;
+        $leaveEncashment = round(((float) ($employee->leave_encashment ?? 0)), 2);
+
+        // Earnings are already prorated by paid days — no separate LOP deduction to avoid double counting
+        $lopDeduction = 0.00;
 
         // Statutory Deductions
-        if ($employee->custom_pf_deduction !== null && $employee->custom_pf_deduction > 0) {
-            $pf = round(((float) $employee->custom_pf_deduction), 2);
-        } else {
-            $pf = round(min($basic * 0.12, 1800.00), 2);
-        }
+        // 1. Employee PF: 12% of calculated/earned Basic Salary
+        $pf = round($basic * 0.12, 2);
 
-        if ($employee->custom_esi_deduction !== null && $employee->custom_esi_deduction > 0) {
-            $esi = round(((float) $employee->custom_esi_deduction), 2);
-        } else {
-            $esi = ($gross <= 21000) ? round($gross * 0.0075, 2) : 0.00;
-        }
+        // 2. Employee ESI: Set to 0 for now
+        $esi = 0.00;
 
-        if ($employee->custom_pt_deduction !== null && $employee->custom_pt_deduction > 0) {
-            $pt = round(((float) $employee->custom_pt_deduction), 2);
-        } else {
-            $pt = 200.00;
-        }
+        // 3. Professional Tax (PT): Fixed ₹208 for everyone
+        $pt = 208.00;
+
+        // Final Gross includes PF + PT
+        $gross = round($basic + $da + $hra + $leaveEncashment + $other + $pf + $pt, 2);
 
         $totalDeductions = round($pf + $esi + $pt + $lopDeduction, 2);
         $netSalary = max(0, round($gross - $totalDeductions, 2));
@@ -333,6 +324,7 @@ class HrmPayslipController extends Controller
         $p->month_name = $date->format('F Y');
         $p->basic_salary = $basic;
         $p->da = $da;
+        $p->hra = $hra;
         $p->bonus = $bonus;
         $p->leave_encashment = $leaveEncashment;
         $p->other_allowance = $other;

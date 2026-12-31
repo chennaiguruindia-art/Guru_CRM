@@ -391,7 +391,7 @@ class PortalController extends Controller
 
         $selectedMonth = $request->input('month', now('Asia/Kolkata')->format('Y-m'));
         try {
-            $dateObj = Carbon::createFromFormat('Y-m', $selectedMonth, 'Asia/Kolkata');
+            $dateObj = Carbon::createFromFormat('!Y-m', $selectedMonth, 'Asia/Kolkata');
         } catch (\Throwable) {
             $dateObj = now('Asia/Kolkata');
             $selectedMonth = $dateObj->format('Y-m');
@@ -757,7 +757,7 @@ class PortalController extends Controller
         }
 
         try {
-            $date = Carbon::createFromFormat('Y-m', $salaryMonth, 'Asia/Kolkata');
+            $date = Carbon::createFromFormat('!Y-m', $salaryMonth, 'Asia/Kolkata');
         } catch (\Throwable $e) {
             $date = now('Asia/Kolkata');
             $salaryMonth = $date->format('Y-m');
@@ -857,39 +857,36 @@ class PortalController extends Controller
         // Monthly Salary & Component Breakdown (Form XXVIII: Basic, DA, Bonus, Leave Encashment, Other Allowance)
         $monthlyGrossSalary = (float) ($employee->salary > 0 ? $employee->salary : 20000.00);
 
-        // Read exact components set on employee:
-        $basic = round(((float) ($employee->basic_salary ?: $monthlyGrossSalary)), 2);
-        $da = round(((float) ($employee->da ?? 0)), 2);
-        $bonus = round(((float) ($employee->bonus ?? 0)), 2);
+        // Fixed monthly bases prorated by paid/present days:
+        // Basic = 6000, DA = 5735, HRA = 4473, Other Allowance = remaining (max 0)
+        $basicBase = 6000.00;
+        $daBase = 5735.00;
+        $hraBase = 4473.00;
+        $otherBase = max(0.00, $monthlyGrossSalary - ($basicBase + $daBase + $hraBase));
+
+        $ratio = $totalDaysInMonth > 0 ? ($totalDaysPresent / $totalDaysInMonth) : 0;
+        $basic = round($basicBase * $ratio, 2);
+        $da = round($daBase * $ratio, 2);
+        $hra = round($hraBase * $ratio, 2);
+        $other = round($otherBase * $ratio, 2);
+        $bonus = 0.00;
         $leaveEncashment = round(((float) ($employee->leave_encashment ?? 0)), 2);
-        $other = round(((float) ($employee->other_allowance ?? 0)), 2);
-        $gross = round($basic + $da + $bonus + $leaveEncashment + $other, 2);
 
-        // LOP Amount Calculation:
-        $dailyRate = $totalDaysInMonth > 0 ? ($gross / $totalDaysInMonth) : 0;
-        $lopDeduction = round($totalLopDays * $dailyRate, 2);
+        // Earnings are already prorated by paid days — no separate LOP deduction to avoid double counting
+        $lopDeduction = 0.00;
 
-        // Deductions (PF, ESI, Prof. Tax, LOP)
-        // 1. Employee PF: Custom override or standard 12% Basic capped at statutory 1800
-        if ($employee->custom_pf_deduction !== null && $employee->custom_pf_deduction > 0) {
-            $pf = round(((float) $employee->custom_pf_deduction), 2);
-        } else {
-            $pf = round(min($basic * 0.12, 1800.00), 2);
-        }
+        // Deductions (PF, ESI, Prof. Tax)
+        // 1. Employee PF: 12% of calculated/earned Basic Salary
+        $pf = round($basic * 0.12, 2);
 
-        // 2. Employee ESI: Custom override or standard 0.75% if eligible
-        if ($employee->custom_esi_deduction !== null && $employee->custom_esi_deduction > 0) {
-            $esi = round(((float) $employee->custom_esi_deduction), 2);
-        } else {
-            $esi = ($gross <= 21000) ? round($gross * 0.0075, 2) : 0.00;
-        }
+        // 2. Employee ESI: Set to 0 for now
+        $esi = 0.00;
 
-        // 3. Professional Tax (PT): Custom override or standard 200.00
-        if ($employee->custom_pt_deduction !== null && $employee->custom_pt_deduction > 0) {
-            $pt = round(((float) $employee->custom_pt_deduction), 2);
-        } else {
-            $pt = 200.00;
-        }
+        // 3. Professional Tax (PT): Fixed ₹208 for everyone
+        $pt = 208.00;
+
+        // Final Gross includes PF + PT
+        $gross = round($basic + $da + $hra + $leaveEncashment + $other + $pf + $pt, 2);
 
         $totalDeductions = round($pf + $esi + $pt + $lopDeduction, 2);
         $netSalary = max(0, round($gross - $totalDeductions, 2));
@@ -911,7 +908,7 @@ class PortalController extends Controller
             'da' => $da,
             'bonus' => $bonus,
             'leave_encashment' => $leaveEncashment,
-            'hra' => 0.00,
+            'hra' => $hra,
             'conveyance_allowance' => 0.00,
             'special_allowance' => 0.00,
             'other_allowance' => $other,

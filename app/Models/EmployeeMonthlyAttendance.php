@@ -109,7 +109,7 @@ class EmployeeMonthlyAttendance extends Model
     public static function canApproveMonth(string $salaryMonth): bool
     {
         try {
-            $monthEnd = Carbon::createFromFormat('Y-m', $salaryMonth, 'Asia/Kolkata')->endOfMonth()->endOfDay();
+            $monthEnd = Carbon::createFromFormat('!Y-m', $salaryMonth, 'Asia/Kolkata')->endOfMonth()->endOfDay();
             return now('Asia/Kolkata')->gt($monthEnd);
         } catch (\Throwable) {
             return false;
@@ -119,7 +119,7 @@ class EmployeeMonthlyAttendance extends Model
     public static function approvalOpensDateLabel(string $salaryMonth): string
     {
         try {
-            return Carbon::createFromFormat('Y-m', $salaryMonth, 'Asia/Kolkata')
+            return Carbon::createFromFormat('!Y-m', $salaryMonth, 'Asia/Kolkata')
                 ->addMonthNoOverflow()
                 ->startOfMonth()
                 ->format('d M Y');
@@ -131,7 +131,7 @@ class EmployeeMonthlyAttendance extends Model
     public function daysInMonth(): int
     {
         try {
-            return Carbon::createFromFormat('Y-m', $this->month, 'Asia/Kolkata')->daysInMonth;
+            return Carbon::createFromFormat('!Y-m', $this->month, 'Asia/Kolkata')->daysInMonth;
         } catch (\Throwable) {
             return 30;
         }
@@ -239,7 +239,7 @@ class EmployeeMonthlyAttendance extends Model
     public static function syncForMonth(string $salaryMonth, ?int $branchId = null): void
     {
         try {
-            $monthDate = Carbon::createFromFormat('Y-m', $salaryMonth, 'Asia/Kolkata');
+            $monthDate = Carbon::createFromFormat('!Y-m', $salaryMonth, 'Asia/Kolkata');
         } catch (\Throwable $e) {
             $monthDate = now('Asia/Kolkata');
             $salaryMonth = $monthDate->format('Y-m');

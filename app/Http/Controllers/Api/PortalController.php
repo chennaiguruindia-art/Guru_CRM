@@ -354,7 +354,7 @@ class PortalController extends BaseApiController
 
         $selectedMonth = $request->input('month', now('Asia/Kolkata')->format('Y-m'));
         try {
-            $dateObj = Carbon::createFromFormat('Y-m', $selectedMonth, 'Asia/Kolkata');
+            $dateObj = Carbon::createFromFormat('!Y-m', $selectedMonth, 'Asia/Kolkata');
         } catch (\Throwable) {
             $dateObj = now('Asia/Kolkata');
             $selectedMonth = $dateObj->format('Y-m');

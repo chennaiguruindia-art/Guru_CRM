@@ -164,8 +164,8 @@
                         <td class="border border-dark py-2 px-3 text-end fw-semibold text-danger">{{ $payslip->esi_deduction > 0 ? number_format($payslip->esi_deduction, 2) : '-' }}</td>
                     </tr>
                     <tr>
-                        <td class="border border-dark py-2 px-3 fw-medium">Bonus</td>
-                        <td class="border border-dark py-2 px-3 text-end fw-semibold">{{ ($payslip->bonus ?? 0) > 0 ? number_format($payslip->bonus, 2) : '-' }}</td>
+                        <td class="border border-dark py-2 px-3 fw-medium">HRA</td>
+                        <td class="border border-dark py-2 px-3 text-end fw-semibold">{{ ($payslip->hra ?? 0) > 0 ? number_format($payslip->hra, 2) : '-' }}</td>
                         <td class="border border-dark py-2 px-3 fw-medium">Prof. Tax</td>
                         <td class="border border-dark py-2 px-3 text-end fw-semibold text-danger">{{ $payslip->professional_tax > 0 ? number_format($payslip->professional_tax, 2) : '-' }}</td>
                     </tr>

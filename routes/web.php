@@ -145,6 +145,7 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
     Route::get('/portal/payslips', [PortalController::class, 'payslips'])->name('portal.payslips');
     Route::get('/portal/payslips/{month}/download', [PortalController::class, 'downloadPayslip'])->name('portal.payslip.download');
     Route::get('/portal/payslips/{month}', [PortalController::class, 'showPayslip'])->name('portal.payslip.show');
+    Route::get('/portal/holidays', [PortalController::class, 'holidays'])->name('portal.holidays');
 
     // Serve attendance selfies when stored in storage/framework fallback
     Route::get('/attendance-selfies/{file}', function (string $file) {

@@ -6,6 +6,8 @@ use App\Models\Attendance;
 use App\Models\AttendanceCheckinRequest;
 use App\Models\Employee;
 use App\Models\EmployeeMonthlyAttendance;
+use App\Models\Holiday;
+use App\Models\Leave;
 use App\Models\Payslip;
 use App\Services\AttendanceRuleService;
 use App\Services\AuditLogger;
@@ -927,6 +929,35 @@ class PortalController extends Controller
             'payment_date' => $endOfMonth->toDateString(),
             'remarks' => $remarks,
         ]);
+    }
+
+    /**
+     * Branch-wise Holidays & Employee's own Leave History
+     */
+    public function holidays(Request $request): View
+    {
+        $user = $request->user();
+        $employee = $user->employee ?? Employee::with('branch')->where('user_id', $user->id)->first();
+        $selectedYear = (int) $request->input('year', now('Asia/Kolkata')->year);
+
+        $holidays = Holiday::with('branch')
+            ->whereYear('date', $selectedYear)
+            ->when($employee?->branch_id, function ($q) use ($employee) {
+                $q->where(function ($sub) use ($employee) {
+                    $sub->whereNull('branch_id')->orWhere('branch_id', $employee->branch_id);
+                });
+            }, fn ($q) => $q->whereNull('branch_id'))
+            ->orderBy('date')
+            ->get();
+
+        $leaves = $employee
+            ? Leave::where('employee_id', $employee->id)
+                ->whereYear('from_date', $selectedYear)
+                ->orderByDesc('from_date')
+                ->get()
+            : collect();
+
+        return view('portal.holidays', compact('employee', 'holidays', 'leaves', 'selectedYear'));
     }
 
     /**

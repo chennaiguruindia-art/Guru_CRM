@@ -165,6 +165,11 @@
                     <span class="sidebar-icon"><i class="bi bi-receipt-cutoff"></i></span>
                     <span class="sidebar-text">My Payslips</span>
                 </a>
+
+                <a href="{{ route('portal.holidays') }}" class="sidebar-link {{ request()->routeIs('portal.holidays') ? 'active' : '' }}">
+                    <span class="sidebar-icon"><i class="bi bi-calendar-event-fill"></i></span>
+                    <span class="sidebar-text">Holidays &amp; Leaves</span>
+                </a>
             </div>
 
             <!-- Sidebar Footer -->

@@ -147,7 +147,12 @@ class AttendanceController extends Controller
 
         $pendingCheckinRequests = AttendanceCheckinRequest::with(['employee', 'branch'])
             ->where('status', AttendanceCheckinRequest::STATUS_PENDING)
-            ->when($selectedBranchId, fn ($q) => $q->where('branch_id', $selectedBranchId))
+            ->when($selectedBranchId, function ($q) use ($selectedBranchId) {
+                $q->where(function ($sub) use ($selectedBranchId) {
+                    $sub->where('branch_id', $selectedBranchId)
+                        ->orWhereHas('employee', fn ($eq) => $eq->where('branch_id', $selectedBranchId));
+                });
+            })
             ->orderByDesc('date')
             ->orderByDesc('requested_time')
             ->get();
@@ -229,8 +234,13 @@ class AttendanceController extends Controller
         $user = $request->user();
         abort_unless($user && $user->hasAnyRole(['super-admin', 'admin']), 403, 'Unauthorized.');
 
-        if (! $user->canSeeAllBranches() && (int) $checkinRequest->branch_id !== (int) $user->branchId()) {
-            abort(403, 'You can only approve check-in requests for your own branch.');
+        if (! $user->canSeeAllBranches()) {
+            $userBranchId = (int) $user->branchId();
+            $matchesBranch = (int) $checkinRequest->branch_id === $userBranchId
+                || (int) ($checkinRequest->employee?->branch_id) === $userBranchId;
+            if (! $matchesBranch) {
+                abort(403, 'You can only approve check-in requests for your own branch.');
+            }
         }
 
         if (! $checkinRequest->isPending()) {
@@ -256,8 +266,13 @@ class AttendanceController extends Controller
         $user = $request->user();
         abort_unless($user && $user->hasAnyRole(['super-admin', 'admin']), 403, 'Unauthorized.');
 
-        if (! $user->canSeeAllBranches() && (int) $checkinRequest->branch_id !== (int) $user->branchId()) {
-            abort(403, 'You can only reject check-in requests for your own branch.');
+        if (! $user->canSeeAllBranches()) {
+            $userBranchId = (int) $user->branchId();
+            $matchesBranch = (int) $checkinRequest->branch_id === $userBranchId
+                || (int) ($checkinRequest->employee?->branch_id) === $userBranchId;
+            if (! $matchesBranch) {
+                abort(403, 'You can only reject check-in requests for your own branch.');
+            }
         }
 
         if (! $checkinRequest->isPending()) {

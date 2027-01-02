@@ -10,23 +10,20 @@ use Illuminate\Support\Facades\Storage;
 class AttendanceRuleService
 {
     /**
-     * Specific User IDs permitted to submit a late check-in approval request after 10:45 AM:
-     * 11: Evans, 13: Jai Shankar, 14: Hirdesh, 15: ArunKumar, 16: Punithkumar, 17: Sathish
+     * Late check-in approval request is disabled; direct check-in is open
+     * for all employees between 07:00 AM and 08:30 PM IST.
      */
-    public const LATE_CHECKIN_REQUEST_USER_IDS = [11, 13, 14, 15, 16, 17];
+    public const LATE_CHECKIN_REQUEST_USER_IDS = [];
 
     public static function canRequestLateCheckIn(?int $userId): bool
     {
-        return $userId !== null && in_array((int) $userId, self::LATE_CHECKIN_REQUEST_USER_IDS, true);
+        return false;
     }
 
     /**
      * Check if Check-In is permitted at the specified time.
      * - Outside 07:00 AM - 08:30 PM: Disabled for everyone (re-opens at 07:00 AM).
-     * - Inside 07:00 AM - 08:30 PM:
-     *   - Special 6 User IDs [11, 13, 14, 15, 16, 17]: direct up to 10:45 AM (or 01:30-02:15 PM),
-     *     approval request required after 10:45 AM.
-     *   - Remaining employees: always open from 07:00 AM to 08:30 PM.
+     * - Inside 07:00 AM - 08:30 PM: Direct check-in is always open for all employees.
      */
     public static function isCheckInAllowed(?string $timeString = null, ?int $userId = null): array
     {
@@ -52,38 +49,7 @@ class AttendanceRuleService
             ];
         }
 
-        // Special 6 users keep late check-in approval after 10:45 AM (outside 01:30-02:15 PM)
-        if (self::canRequestLateCheckIn($userId)) {
-            if ($checkTime <= '10:45') {
-                return [
-                    'allowed' => true,
-                    'can_request_approval' => false,
-                    'window' => 'morning',
-                    'current_time' => $checkTime,
-                    'message' => 'Morning check-in window is open (closes at 10:45 AM).',
-                ];
-            }
-
-            if ($checkTime >= '13:30' && $checkTime <= '14:15') {
-                return [
-                    'allowed' => true,
-                    'can_request_approval' => false,
-                    'window' => 'afternoon',
-                    'current_time' => $checkTime,
-                    'message' => 'Afternoon check-in window is open (closes at 02:15 PM).',
-                ];
-            }
-
-            return [
-                'allowed' => false,
-                'can_request_approval' => true,
-                'window' => 'approval_required',
-                'current_time' => $checkTime,
-                'message' => 'Morning window (10:45 AM) has ended. Submit a late check-in request for Super Admin / Branch Admin approval.',
-            ];
-        }
-
-        // Remaining employees: always open between 07:00 AM and 08:30 PM
+        // Direct check-in open for all employees between 07:00 AM and 08:30 PM
         return [
             'allowed' => true,
             'can_request_approval' => false,

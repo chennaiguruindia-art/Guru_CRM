@@ -259,9 +259,13 @@ Route::middleware(['auth'])->group(function () use ($pickPermission, $resourceWi
         Route::delete('/hrm/payslips/{payslip}', [HrmPayslipController::class, 'destroy'])
             ->name('hrm.payslips.destroy')->middleware('permission:' . $pickPermission('employees', 'delete'));
 
+        // Admin & Super Admin: View Holidays (branch-wise filter)
+        Route::middleware(['role:super-admin,admin'])->group(function () {
+            Route::get('/hrm/holidays', [HolidayController::class, 'index'])->name('hrm.holidays.index');
+        });
+
         // Super Admin Only: Holiday Management & Leave Management
         Route::middleware(['role:super-admin'])->group(function () {
-            Route::get('/hrm/holidays', [HolidayController::class, 'index'])->name('hrm.holidays.index');
             Route::post('/hrm/holidays', [HolidayController::class, 'store'])->name('hrm.holidays.store');
             Route::delete('/hrm/holidays/{holiday}', [HolidayController::class, 'destroy'])->name('hrm.holidays.destroy');
 

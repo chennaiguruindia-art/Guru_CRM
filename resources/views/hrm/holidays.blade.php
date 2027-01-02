@@ -36,7 +36,8 @@
     </div>
 
     <div class="row g-4">
-        {{-- Add Holiday Form --}}
+        {{-- Add Holiday Form (Super Admin Only) --}}
+        @if($isSuperAdmin ?? auth()->user()?->hasRole('super-admin'))
         <div class="col-lg-4">
             <div class="card border-0 shadow-sm rounded-4">
                 <div class="card-header bg-white border-bottom py-3 px-4">
@@ -99,14 +100,29 @@
             </div>
         </div>
 
+        @endif
+
         {{-- Holidays List --}}
-        <div class="col-lg-8">
+        <div class="{{ ($isSuperAdmin ?? auth()->user()?->hasRole('super-admin')) ? 'col-lg-8' : 'col-12' }}">
             <div class="card border-0 shadow-sm rounded-4">
-                <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center">
+                <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <h6 class="fw-bold mb-0 text-dark">
                         <i class="bi bi-list-ul text-primary me-2"></i>Holidays in {{ $selectedYear }}
                     </h6>
-                    <span class="badge bg-light text-dark border rounded-pill px-3">{{ $holidays->count() }} Holidays</span>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        @if(auth()->user()?->hasAnyRole(['super-admin', 'admin']))
+                            <form method="GET" action="{{ route('hrm.holidays.index') }}" class="m-0">
+                                <input type="hidden" name="year" value="{{ $selectedYear }}">
+                                <select name="branch_id" class="form-select form-select-sm rounded-pill bg-white fw-semibold" onchange="this.form.submit()" style="min-width: 170px;">
+                                    <option value="">All Branches</option>
+                                    @foreach($branches as $b)
+                                        <option value="{{ $b->id }}" @selected($selectedBranchId == $b->id)>{{ $b->name }}</option>
+                                    @endforeach
+                                </select>
+                            </form>
+                        @endif
+                        <span class="badge bg-light text-dark border rounded-pill px-3">{{ $holidays->count() }} Holidays</span>
+                    </div>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
@@ -117,7 +133,9 @@
                                 <th class="py-3">BRANCH</th>
                                 <th class="py-3">TYPE</th>
                                 <th class="py-3">SALARY</th>
-                                <th class="pe-4 py-3 text-end">ACTION</th>
+                                @if($isSuperAdmin ?? auth()->user()?->hasRole('super-admin'))
+                                    <th class="pe-4 py-3 text-end">ACTION</th>
+                                @endif
                             </tr>
                         </thead>
                         <tbody>
@@ -148,6 +166,7 @@
                                         <span class="badge bg-secondary-subtle text-secondary border rounded-pill">Unpaid</span>
                                     @endif
                                 </td>
+                                @if($isSuperAdmin ?? auth()->user()?->hasRole('super-admin'))
                                 <td class="pe-4 text-end">
                                     <form method="POST" action="{{ route('hrm.holidays.destroy', $h) }}" onsubmit="return confirm('Delete this holiday?')">
                                         @csrf
@@ -157,10 +176,11 @@
                                         </button>
                                     </form>
                                 </td>
+                                @endif
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="6" class="text-center py-5 text-muted">
+                                <td colspan="{{ ($isSuperAdmin ?? auth()->user()?->hasRole('super-admin')) ? 6 : 5 }}" class="text-center py-5 text-muted">
                                     <i class="bi bi-calendar-x fs-3 d-block mb-2 opacity-50"></i>
                                     No holidays configured for {{ $selectedYear }} yet.
                                 </td>

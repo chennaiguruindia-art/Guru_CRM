@@ -16,8 +16,10 @@ class HolidayController extends Controller
 {
     public function index(Request $request): View
     {
-        $this->ensureSuperAdmin($request);
+        $user = $request->user();
+        abort_unless($user && $user->hasAnyRole(['super-admin', 'admin']), 403, 'Unauthorized.');
 
+        $isSuperAdmin = $user->hasRole('super-admin');
         $selectedYear = (int) $request->input('year', now('Asia/Kolkata')->year);
         $selectedBranchId = $request->filled('branch_id') ? (int) $request->input('branch_id') : null;
 
@@ -39,7 +41,8 @@ class HolidayController extends Controller
             'holidays',
             'branches',
             'selectedYear',
-            'selectedBranchId'
+            'selectedBranchId',
+            'isSuperAdmin'
         ));
     }
 
